@@ -10,7 +10,7 @@ QUANTUM, işletmelerin günlük araç–sipariş–rota planlamasını yönetmek
 
 Araştırma tasarımımızda klasik yöntemler uygulanabilir rota alternatifleri üretecek; küçük bir alternatif kümesinin seçimi **QUBO** biçiminde modellenerek **QAOA** ile araştırılacak. Böylece web uygulamasındaki operasyon ihtiyacı ile ölçülebilir bir kuantum optimizasyon deneyi aynı mimaride bir araya gelecek.
 
-> **Mevcut sürüm:** E-posta/şifreyle giriş, kayıt, şifre sıfırlama ve rol bazlı operasyon ekranları hazırdır. Hazır hesaplar ve otomatik yüklenen örnek sipariş/filo verileri kaldırılmıştır. Frontend gerçek API yanıtlarını bekler. Backend klasörü henüz iskelettir; hesap doğrulama, e-posta gönderimi, veritabanı ve QUBO/QAOA yürütmesi backend aşamasında tamamlanacaktır.
+
 
 ## Kurulum ve çalıştırma
 
