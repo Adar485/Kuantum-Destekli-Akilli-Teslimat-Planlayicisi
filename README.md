@@ -1,2 +1,2 @@
-# Kuantum-Destekli-Ak-ll-Teslimat-Planlay-c-s-
+# Kuantum-Destekli-Akilli-Teslimat-Planlayicisi
 Kuantum Destekli Akıllı Teslimat Planlayıcısı Web Uygulaması Prototipi
