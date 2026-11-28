@@ -1,0 +1,21 @@
+{
+  "name": "quantum-smart-delivery-planner",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @quantum-delivery/web",
+    "build": "npm run build --workspace @quantum-delivery/web",
+    "start": "npm run start --workspace @quantum-delivery/web",
+    "lint": "npm run lint --workspace @quantum-delivery/web",
+    "typecheck": "npm run typecheck --workspace @quantum-delivery/web",
+    "test": "npm run test --workspace @quantum-delivery/web",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "prettier": "^3.10.1"
+  }
+}
