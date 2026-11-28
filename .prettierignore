@@ -1,5 +1,5 @@
 node_modules
-apps/web/.next
+frontend/.next
 package-lock.json
 outputs
 work

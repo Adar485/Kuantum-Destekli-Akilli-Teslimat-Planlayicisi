@@ -1,0 +1,564 @@
+'use client';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  ArrowRight,
+  ArrowLeft,
+  Atom,
+  Building2,
+  Check,
+  Eye,
+  EyeOff,
+  FlaskConical,
+  LogOut,
+  Mail,
+  ShieldCheck,
+  Truck,
+  Workflow,
+} from 'lucide-react';
+import { authRequest } from '@/lib/api';
+import {
+  ROLE_LABELS,
+  ROLE_DESCRIPTIONS,
+  roles,
+  homeFor,
+  safeReturnTo,
+  canVisit,
+  type Role,
+} from '@/lib/access';
+import { initials } from '@/lib/format';
+import { useAuth } from './auth-provider';
+import { Button, ErrorNote, Field, Tag, PageHeading } from './ui';
+const icons = { admin: Building2, planner: Workflow, driver: Truck, researcher: FlaskConical };
+function AuthLayout({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="auth-page">
+      <aside className="auth-story">
+        <Link href="/giris" className="auth-brand" aria-label="QUANTUM giriş">
+          <Atom size={33} />
+          <span>
+            QUANTUM<small>DELIVERY PLANNER</small>
+          </span>
+        </Link>
+        <div className="auth-story-copy">
+          <span className="auth-eyebrow">KUANTUM DESTEKLİ LOJİSTİK</span>
+          <h2>
+            Her teslimatın
+            <br />
+            arkasında iyi bir plan.
+          </h2>
+          <p>Siparişlerden sahaya, ekibinizin her üyesini doğru bilgiyle buluşturun.</p>
+          <div className="auth-orbit" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <Atom size={72} />
+            <i />
+            <i />
+            <i />
+          </div>
+        </div>
+        <div className="auth-story-footer">
+          <ShieldCheck size={16} />
+          İşletmenize özel çalışma alanı
+        </div>
+      </aside>
+      <main className="auth-main">
+        <div className="auth-login">
+          <span className="auth-form-eyebrow">PLANLAYIN. YÖNETİN. ULAŞTIRIN.</span>
+          <h1>{title}</h1>
+          <p>{description}</p>
+          {children}
+        </div>
+        <footer>
+          QUANTUM Smart Delivery Planner<span>Akıllı teslimat yönetimi</span>
+        </footer>
+      </main>
+    </div>
+  );
+}
+function PasswordField({
+  label,
+  name,
+  autoComplete,
+  newPassword = false,
+}: {
+  label: string;
+  name: string;
+  autoComplete: string;
+  newPassword?: boolean;
+}) {
+  const id = useId(),
+    [visible, setVisible] = useState(false);
+  return (
+    <div className="field password-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="password-input">
+        <input
+          id={id}
+          name={name}
+          type={visible ? 'text' : 'password'}
+          required
+          minLength={newPassword ? 12 : 1}
+          maxLength={128}
+          autoComplete={autoComplete}
+          aria-describedby={newPassword ? id + '-hint' : undefined}
+        />
+        <button
+          type="button"
+          aria-label={visible ? 'Şifreyi gizle' : 'Şifreyi göster'}
+          aria-pressed={visible}
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+      {newPassword && <small id={id + '-hint'}>En az 12 karakter kullanın.</small>}
+    </div>
+  );
+}
+export function LoginPage() {
+  const auth = useAuth(),
+    params = useSearchParams(),
+    router = useRouter();
+  const [error, setError] = useState(''),
+    [busy, setBusy] = useState(false);
+  async function login(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    const form = e.currentTarget,
+      f = new FormData(form);
+    try {
+      const user = await auth.login(String(f.get('email')), String(f.get('password')));
+      form.reset();
+      const next = safeReturnTo(params.get('next'), homeFor(user));
+      router.replace(canVisit(user, next) ? next : homeFor(user));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <AuthLayout
+      title="Hesabınıza giriş yapın"
+      description="E-posta adresiniz ve şifrenizle çalışma alanınıza devam edin."
+    >
+      {auth.error && <ErrorNote>{auth.error}</ErrorNote>}
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {params.get('reset') === 'success' && (
+        <p className="auth-success" role="status">
+          <Check size={18} />
+          Şifreniz güncellendi. Yeni şifrenizle giriş yapabilirsiniz.
+        </p>
+      )}
+      <form onSubmit={login} className="auth-form">
+        <Field label="E-posta adresi">
+          <input name="email" type="email" required maxLength={254} autoComplete="username" />
+        </Field>
+        <PasswordField label="Şifre" name="password" autoComplete="current-password" />
+        <div className="auth-form-links">
+          <Link href="/sifremi-unuttum">Şifreni mi unuttun?</Link>
+        </div>
+        <Button type="submit" icon={ArrowRight} className="full-width" loading={busy}>
+          Giriş yap
+        </Button>
+      </form>
+      <p className="auth-switch">
+        Henüz hesabınız yok mu? <Link href="/kaydol">Kaydol</Link>
+      </p>
+    </AuthLayout>
+  );
+}
+export function RegisterPage() {
+  const [role, setRole] = useState<Role | ''>(''),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [sent, setSent] = useState(false);
+  async function register(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError('');
+    const form = e.currentTarget,
+      f = new FormData(form);
+    if (f.get('password') !== f.get('confirmPassword')) {
+      setError('Şifreler eşleşmiyor.');
+      return;
+    }
+    if (!role) {
+      setError('Hesap rolünüzü seçin.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await authRequest('/auth/register', {
+        name: String(f.get('name')).trim(),
+        email: String(f.get('email')).trim().toLowerCase(),
+        password: String(f.get('password')),
+        requested_role: role,
+      });
+      form.reset();
+      setSent(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <AuthLayout
+      title="Hesabınızı oluşturun"
+      description="Ekibinize katılın; teslimat operasyonunda üstleneceğiniz rolü seçin."
+    >
+      {sent ? (
+        <div className="auth-result" role="status">
+          <Check size={26} />
+          <h2>Kayıt talebiniz alındı</h2>
+          <p>E-posta doğrulaması ve gerekli rol onayı tamamlandıktan sonra giriş yapabilirsiniz.</p>
+          <Link href="/giris" className="button button-primary">
+            Giriş ekranına dön
+            <ArrowRight size={16} />
+          </Link>
+        </div>
+      ) : (
+        <form className="auth-form" onSubmit={register}>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <Field label="Ad soyad">
+            <input name="name" required minLength={2} maxLength={100} autoComplete="name" />
+          </Field>
+          <Field label="E-posta adresi">
+            <input name="email" required type="email" maxLength={254} autoComplete="email" />
+          </Field>
+          <Field label="Hesap rolü">
+            <select
+              name="role"
+              required
+              value={role}
+              onChange={(e) => setRole(e.target.value as Role)}
+            >
+              <option value="" disabled>
+                Rolünüzü seçin
+              </option>
+              {roles.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {role && (
+            <p className="auth-role-description">
+              <ShieldCheck size={16} />
+              {ROLE_DESCRIPTIONS[role]}
+            </p>
+          )}
+          <PasswordField label="Şifre" name="password" autoComplete="new-password" newPassword />
+          <PasswordField label="Şifre tekrar" name="confirmPassword" autoComplete="new-password" />
+          <p className="auth-form-note">
+            Rol seçimi bir yetki talebidir. İşletme üyeliğiniz ve erişim yetkileriniz hesap onayı
+            sırasında doğrulanır.
+          </p>
+          <Button type="submit" icon={ArrowRight} className="full-width" loading={busy}>
+            Kaydol
+          </Button>
+        </form>
+      )}
+      {!sent && (
+        <p className="auth-switch">
+          Zaten hesabınız var mı? <Link href="/giris">Giriş yap</Link>
+        </p>
+      )}
+    </AuthLayout>
+  );
+}
+export function ForgotPasswordPage() {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [sent, setSent] = useState(false);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      await authRequest('/auth/forgot-password', {
+        email: String(new FormData(e.currentTarget).get('email')).trim().toLowerCase(),
+      });
+      setSent(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <AuthLayout
+      title="Şifreni mi unuttun?"
+      description="Hesabınıza bağlı e-posta adresini yazın; şifrenizi yenilemek için ilk adımı atalım."
+    >
+      {sent ? (
+        <div className="auth-result" role="status">
+          <Mail size={28} />
+          <h2>E-posta adresinizi kontrol edin</h2>
+          <p>
+            Bu adresle bir hesap bulunuyorsa şifre sıfırlama bağlantısı gönderilecektir. Gelen
+            kutunuzu ve spam klasörünü kontrol edebilirsiniz.
+          </p>
+        </div>
+      ) : (
+        <form className="auth-form" onSubmit={submit}>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <Field label="E-posta adresi">
+            <input name="email" type="email" required maxLength={254} autoComplete="email" />
+          </Field>
+          <Button type="submit" icon={Mail} className="full-width" loading={busy}>
+            Sıfırlama bağlantısı gönder
+          </Button>
+        </form>
+      )}
+      <Link href="/giris" className="auth-back">
+        <ArrowLeft size={15} />
+        Giriş ekranına dön
+      </Link>
+    </AuthLayout>
+  );
+}
+export function ResetPasswordPage() {
+  const params = useSearchParams(),
+    router = useRouter(),
+    token = params.get('token');
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError('');
+    const form = e.currentTarget,
+      f = new FormData(form);
+    if (f.get('password') !== f.get('confirmPassword')) {
+      setError('Şifreler eşleşmiyor.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await authRequest('/auth/reset-password', { token, new_password: String(f.get('password')) });
+      form.reset();
+      router.replace('/giris?reset=success');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <AuthLayout
+      title="Yeni şifre belirleyin"
+      description="Hesabınız için güçlü ve yalnız burada kullandığınız bir şifre seçin."
+    >
+      {!token ? (
+        <div className="auth-result">
+          <ErrorNote>Sıfırlama bağlantısı eksik. Yeni bir bağlantı isteyin.</ErrorNote>
+          <Link href="/sifremi-unuttum" className="button button-primary">
+            Yeni bağlantı iste
+          </Link>
+        </div>
+      ) : (
+        <form className="auth-form" onSubmit={submit}>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <PasswordField
+            label="Yeni şifre"
+            name="password"
+            autoComplete="new-password"
+            newPassword
+          />
+          <PasswordField
+            label="Yeni şifre tekrar"
+            name="confirmPassword"
+            autoComplete="new-password"
+          />
+          <Button type="submit" icon={Check} className="full-width" loading={busy}>
+            Şifremi güncelle
+          </Button>
+          <Link href="/sifremi-unuttum" className="auth-back">
+            Yeni sıfırlama bağlantısı iste
+          </Link>
+        </form>
+      )}
+    </AuthLayout>
+  );
+}
+export function AccountHelpPage() {
+  return <ForgotPasswordPage />;
+}
+export function ForbiddenPage() {
+  const { user } = useAuth();
+  return (
+    <div className="card">
+      <div className="empty forbidden-page">
+        <span className="empty-icon">
+          <ShieldCheck size={28} />
+        </span>
+        <span className="eyebrow">ERİŞİM YETKİSİ GEREKİYOR</span>
+        <h1>Bu ekran için yetkiniz yok</h1>
+        <p>
+          {user
+            ? `${ROLE_LABELS[user.role]} hesabınız bu alana erişemiyor. Gerekli görev atamasını işletme yöneticinizden isteyebilirsiniz.`
+            : 'Önce giriş yapın.'}
+        </p>
+        <Link href={user ? homeFor(user) : '/giris'} className="button button-primary">
+          Kendi çalışma alanıma dön <ArrowRight size={15} />
+        </Link>
+      </div>
+    </div>
+  );
+}
+export function ProfilePage() {
+  const { user, expiresAt, logout, updateProfile, renewSession } = useAuth();
+  const router = useRouter();
+  const [error, setError] = useState(''),
+    [saved, setSaved] = useState(false),
+    [renewed, setRenewed] = useState(false),
+    [busy, setBusy] = useState(false);
+  if (!user) return null;
+  const Icon = icons[user.role];
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await updateProfile(String(new FormData(e.currentTarget).get('name')));
+      setSaved(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="page-enter">
+      <PageHeading
+        title="Profilim ve oturum"
+        description="Hesap bilgilerinizi ve size atanmış erişim kapsamını görün."
+      />
+      <div className="profile-layout">
+        <section className="card profile-card">
+          <div className="profile-person">
+            <span>{initials(user.name)}</span>
+            <div>
+              <h2>{user.name}</h2>
+              <p>{user.email}</p>
+              <Tag tone="green">{ROLE_LABELS[user.role]}</Tag>
+            </div>
+          </div>
+          <form onSubmit={save}>
+            <Field label="Ad soyad">
+              <input
+                key={user.id}
+                name="name"
+                required
+                minLength={2}
+                maxLength={100}
+                defaultValue={user.name}
+              />
+            </Field>
+            {error && <ErrorNote>{error}</ErrorNote>}
+            {saved && (
+              <p className="profile-saved" role="status">
+                <Check size={15} />
+                Profil bilgileriniz güncellendi.
+              </p>
+            )}
+            <Button icon={Check} loading={busy} type="submit">
+              Bilgilerimi kaydet
+            </Button>
+          </form>
+        </section>
+        <section className="card profile-access">
+          <Icon size={25} />
+          <h2>{ROLE_LABELS[user.role]}</h2>
+          <p>{ROLE_DESCRIPTIONS[user.role]}</p>
+          <dl>
+            <div>
+              <dt>İşletme</dt>
+              <dd>{user.orgName}</dd>
+            </div>
+            <div>
+              <dt>E-posta</dt>
+              <dd>{user.email}</dd>
+            </div>
+            <div>
+              <dt>Canlı plan yayımlama</dt>
+              <dd>
+                {user.role === 'admin' || user.role === 'planner' || user.publishPermission
+                  ? 'Yetkili'
+                  : 'Yetki verilmedi'}
+              </dd>
+            </div>
+            {user.vehicleId && (
+              <div>
+                <dt>Atanmış araç kimliği</dt>
+                <dd>{user.vehicleId}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Oturum sonu</dt>
+              <dd>
+                {expiresAt
+                  ? new Intl.DateTimeFormat('tr-TR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      timeZone: 'Europe/Istanbul',
+                    }).format(new Date(expiresAt))
+                  : '—'}
+              </dd>
+            </div>
+          </dl>
+          <p className="auth-small-note">
+            Rolünüzü bu ekrandan değiştiremezsiniz. Oturum sunucu tarafından doğrulanır.
+          </p>
+          <Button
+            variant="secondary"
+            icon={LogOut}
+            aria-label="Profil ekranından oturumu kapat"
+            onClick={async () => {
+              setError('');
+              try {
+                await logout();
+                router.replace('/giris');
+              } catch (e) {
+                setError((e as Error).message);
+              }
+            }}
+          >
+            Oturumu kapat
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              try {
+                await renewSession();
+                setRenewed(true);
+              } catch (e) {
+                setError((e as Error).message);
+              }
+            }}
+          >
+            Oturumu yenile
+          </Button>
+          {renewed && (
+            <p className="profile-saved" role="status">
+              Oturumunuz yenilendi.
+            </p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

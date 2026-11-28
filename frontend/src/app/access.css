@@ -1,0 +1,697 @@
+[hidden] {
+  display: none !important;
+}
+.route-event-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 15px 0 0;
+}
+.route-sidebar .route-event-actions {
+  padding: 0 20px 18px;
+}
+.route-event-actions .button {
+  font-size: 10px;
+}
+.sidebar {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sidebar .nav-item > span:first-of-type {
+  min-width: 0;
+}
+.sidebar .nav-item:has(.nav-beta) > span:first-of-type {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.auth-page {
+  display: grid;
+  grid-template-columns: minmax(340px, 0.85fr) minmax(540px, 1.15fr);
+  min-height: 100dvh;
+  background: var(--page-background);
+}
+.auth-story {
+  background: #123f34;
+  color: #fff;
+  padding: 45px 50px 30px;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+}
+.auth-story::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 5% 80%, #2c9e8e59, transparent 65%),
+    radial-gradient(ellipse at 100% 0%, #d5bd6324, transparent 65%);
+}
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  line-height: 1;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+}
+.auth-brand svg {
+  color: #cae8d8;
+}
+.auth-brand small {
+  display: block;
+  font-size: 8px;
+  letter-spacing: 2.8px;
+  color: #afcfbf;
+  margin-top: 9px;
+  font-weight: 500;
+}
+.auth-story-copy {
+  margin: auto 0;
+  position: relative;
+  padding: 40px 0 0;
+}
+.auth-eyebrow {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: #9fcbba;
+  display: block;
+  margin-bottom: 25px;
+}
+.auth-story h2 {
+  font-size: clamp(30px, 3vw, 46px);
+  line-height: 1.25;
+  letter-spacing: -1.8px;
+  font-weight: 500;
+  color: white;
+}
+.auth-story-copy > p {
+  color: #b8d1c6;
+  font-size: 13px;
+  line-height: 1.9;
+  margin-top: 23px;
+  max-width: 330px;
+}
+.auth-orbit {
+  height: 260px;
+  position: relative;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  margin-top: 20px;
+  color: #80bea7;
+}
+.auth-orbit > span {
+  position: absolute;
+  height: 175px;
+  width: 290px;
+  border: 1px solid #a3dcc22b;
+  border-radius: 50%;
+  transform: rotate(-25deg);
+}
+.auth-orbit > span:nth-child(2) {
+  transform: rotate(35deg);
+  height: 135px;
+  width: 290px;
+}
+.auth-orbit > span:nth-child(3) {
+  transform: rotate(90deg);
+  height: 170px;
+  width: 250px;
+}
+.auth-orbit i {
+  position: absolute;
+  height: 9px;
+  width: 9px;
+  border-radius: 50%;
+  background: #acd9bf;
+  box-shadow: 0 0 0 6px #c7edda10;
+  top: 53px;
+  left: calc(50% - 91px);
+}
+.auth-orbit i:nth-last-child(2) {
+  top: auto;
+  bottom: 49px;
+  left: calc(50% + 83px);
+  background: #d4d9ad;
+}
+.auth-orbit i:last-child {
+  top: 155px;
+  left: calc(50% - 119px);
+  width: 6px;
+  height: 6px;
+  background: #7bb8a5;
+}
+.auth-story-footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 10px;
+  color: #b3cec1;
+  margin-top: auto;
+}
+.auth-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 46px 55px 23px;
+  min-width: 0;
+  background: transparent;
+}
+.auth-login {
+  width: 100%;
+  max-width: 440px;
+  margin: auto 0;
+}
+.auth-login > h1 {
+  font-size: 29px;
+  line-height: 1.3;
+  letter-spacing: -1px;
+  margin-top: 19px;
+  color: #293a31;
+}
+.auth-login > p {
+  font-size: 12px;
+  color: #768478;
+  line-height: 1.9;
+  margin: 13px 0 24px;
+  max-width: 420px;
+}
+.login-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 21px 0 20px;
+}
+.login-account {
+  border: 1px solid #e0e7dc;
+  border-radius: 9px;
+  padding: 15px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  position: relative;
+  background: var(--surface);
+  cursor: pointer;
+}
+.login-account.selected {
+  border-color: #8abca2;
+  background: #f0f8f1;
+  box-shadow: 0 0 0 1px #8abca210;
+}
+.login-account:focus-within {
+  outline: 3px solid #16876b40;
+  outline-offset: 2px;
+}
+.login-account > input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  margin: 0;
+}
+.login-account-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: #f2f5ed;
+  color: #719274;
+  flex-shrink: 0;
+}
+.login-account.selected .login-account-icon {
+  background: #e3f0e3;
+  color: #397e5c;
+}
+.login-account > span:nth-of-type(2) {
+  flex: 1;
+  min-width: 0;
+}
+.login-account strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3e5746;
+}
+.login-account small {
+  display: block;
+  font-size: 10px;
+  color: #788976;
+  margin-top: 4px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.login-account .radio-indicator {
+  border-color: #bbcdb7;
+  flex-shrink: 0;
+}
+.login-account.selected .radio-indicator {
+  border-color: #398a67;
+}
+.auth-login .button {
+  min-height: 42px;
+  font-size: 12px;
+}
+.auth-small-note {
+  font-size: 10px !important;
+  line-height: 1.9 !important;
+  color: #788a75 !important;
+  margin: 15px 0 0 !important;
+}
+.auth-support {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  color: #367b5b;
+  margin-top: 22px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.auth-invite-note {
+  font-size: 10px !important;
+  text-align: center;
+  margin-top: 16px !important;
+  color: #8b9687 !important;
+}
+.auth-main > footer {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  justify-content: space-between;
+  color: #8b9688;
+  font-size: 9px;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid #e9eee2;
+}
+.oidc-note {
+  padding: 25px;
+  background: #f2f7ed;
+  border: 1px solid #e2ebd8;
+  border-radius: 10px;
+  margin: 25px 0;
+  color: #74966c;
+}
+.oidc-note h3 {
+  font-size: 14px;
+  color: #466840;
+  margin-top: 14px;
+}
+.oidc-note p {
+  font-size: 11px;
+  color: #768970;
+  line-height: 1.9;
+  margin-top: 10px;
+}
+.access-message-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 25px;
+  background: var(--page-background);
+}
+.account-help {
+  max-width: 580px;
+  padding: 38px;
+}
+.access-message-icon {
+  height: 53px;
+  width: 53px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: #e9f2e0;
+  color: #7d9d68;
+  margin-bottom: 23px;
+}
+.account-help h1 {
+  font-size: 25px;
+  line-height: 1.4;
+}
+.account-help > p {
+  font-size: 12px;
+  line-height: 1.9;
+  color: #75866c;
+  margin-top: 17px;
+}
+.account-help-steps {
+  margin: 25px 0;
+}
+.account-help-steps > div {
+  padding: 17px 0;
+  border-top: 1px solid var(--border);
+}
+.account-help-steps strong {
+  font-size: 12px;
+  color: #42633b;
+  font-weight: 600;
+}
+.account-help-steps p {
+  font-size: 11px;
+  line-height: 1.9;
+  color: #76896c;
+  margin-top: 7px;
+}
+.forbidden-page {
+  min-height: 440px;
+  gap: 16px;
+}
+.forbidden-page h1 {
+  font-size: 26px;
+}
+.forbidden-page p {
+  max-width: 430px;
+  line-height: 1.9;
+  font-size: 12px;
+  color: #728469;
+}
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr);
+  gap: 23px;
+  align-items: start;
+}
+.profile-card,
+.profile-access {
+  padding: 27px;
+}
+.profile-person {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 27px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.profile-person > span {
+  height: 59px;
+  width: 59px;
+  border-radius: 50%;
+  background: #eaf2e2;
+  color: #799e65;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.profile-person h2 {
+  font-size: 22px;
+}
+.profile-person p {
+  font-size: 11px;
+  color: #798b6f;
+  margin: 5px 0 9px;
+  overflow-wrap: anywhere;
+}
+.profile-card .button {
+  margin-top: 22px;
+}
+.profile-saved {
+  font-size: 11px;
+  color: #4b8854;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+}
+.profile-access > svg {
+  color: #87a76f;
+  margin-bottom: 17px;
+}
+.profile-access h2 {
+  font-size: 17px;
+}
+.profile-access > p {
+  font-size: 11px;
+  color: #778b6c;
+  line-height: 1.9;
+  margin-top: 10px;
+}
+.profile-access dl {
+  margin: 22px 0 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.profile-access dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 10px 0;
+  font-size: 10px;
+}
+.profile-access dt {
+  color: #849579;
+}
+.profile-access dd {
+  text-align: right;
+  margin: 0;
+  color: #4c6d42;
+  overflow-wrap: anywhere;
+  max-width: 65%;
+}
+.profile-access .button {
+  margin-top: 20px;
+}
+.users-table {
+  min-width: 760px;
+}
+.users-table td {
+  font-size: 11px;
+  padding: 20px;
+}
+.user-table-person {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.user-table-person > span {
+  height: 33px;
+  width: 33px;
+  border-radius: 50%;
+  background: #edf3e5;
+  color: #83a06f;
+  font-size: 11px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.user-table-person strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.user-table-person small {
+  display: block;
+  font-size: 10px;
+  color: #7c8e70;
+  margin-top: 4px;
+}
+.user-role-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #798b6b;
+  font-size: 11px;
+}
+.user-role-filter select {
+  padding: 9px 12px;
+  border: 1px solid #dfe8d5;
+  border-radius: 6px;
+  background: var(--surface);
+  color: #527349;
+  font-size: 11px;
+  max-width: 220px;
+}
+.role-explanation-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 22px;
+}
+.role-explanation-grid .card {
+  padding: 22px;
+}
+.role-explanation-grid svg {
+  color: #87a46f;
+  margin-bottom: 12px;
+}
+.role-explanation-grid h3 {
+  font-size: 12px;
+  color: #496b3e;
+}
+.role-explanation-grid p {
+  font-size: 10px;
+  color: #7c8e71;
+  line-height: 1.9;
+  margin-top: 9px;
+}
+.user-role-explainer {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  background: #f3f8ed;
+  padding: 13px;
+  border-radius: 7px;
+  font-size: 11px;
+  color: #6d8560;
+  line-height: 1.8;
+}
+.user-role-explainer svg {
+  margin-top: 2px;
+}
+@media (max-width: 1100px) {
+  .auth-page {
+    grid-template-columns: minmax(280px, 0.75fr) minmax(470px, 1.25fr);
+  }
+  .auth-story {
+    padding: 35px;
+  }
+  .auth-main {
+    padding: 40px;
+  }
+  .auth-story h2 {
+    font-size: 34px;
+  }
+  .auth-orbit {
+    height: 220px;
+    transform: scale(0.9);
+  }
+  .role-explanation-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .profile-layout {
+    grid-template-columns: 1.1fr 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .auth-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  .auth-story {
+    position: relative;
+    height: auto;
+    padding: 24px 26px;
+  }
+  .auth-story-copy,
+  .auth-story-footer {
+    display: none;
+  }
+  .auth-brand {
+    font-size: 23px;
+  }
+  .auth-brand svg {
+    width: 29px;
+  }
+  .auth-brand small {
+    font-size: 7px;
+    letter-spacing: 2px;
+  }
+  .auth-main {
+    padding: 30px 22px 20px;
+    flex: 1;
+  }
+  .auth-login {
+    max-width: 460px;
+    margin: 0 auto;
+  }
+  .auth-login > h1 {
+    font-size: 27px;
+  }
+  .login-account {
+    padding: 14px;
+  }
+  .login-account strong {
+    font-size: 13px;
+  }
+  .login-account small {
+    font-size: 10px;
+  }
+  .auth-main > footer {
+    margin-top: 30px;
+  }
+  .profile-layout {
+    grid-template-columns: 1fr;
+  }
+  .profile-card,
+  .profile-access {
+    padding: 23px;
+  }
+  .profile-person h2 {
+    font-size: 20px;
+  }
+  .profile-access dl > div {
+    font-size: 11px;
+  }
+  .role-explanation-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .role-explanation-grid .card {
+    padding: 17px;
+  }
+  .role-explanation-grid h3 {
+    font-size: 12px;
+  }
+  .role-explanation-grid p {
+    font-size: 10px;
+  }
+  .user-role-filter {
+    margin-left: auto;
+  }
+  .forbidden-page h1 {
+    font-size: 23px;
+  }
+  .account-help {
+    padding: 27px;
+  }
+  .account-help h1 {
+    font-size: 23px;
+  }
+}
+@media (max-width: 420px) {
+  .auth-main {
+    padding: 27px 18px 18px;
+  }
+  .auth-story {
+    padding: 22px;
+  }
+  .auth-login > h1 {
+    font-size: 24px;
+  }
+  .auth-login > p {
+    font-size: 11px;
+  }
+  .login-account {
+    padding: 12px;
+    gap: 10px;
+  }
+  .login-account-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .login-account small {
+    font-size: 9px;
+  }
+  .role-explanation-grid {
+    grid-template-columns: 1fr;
+  }
+  .profile-access dd {
+    max-width: 63%;
+  }
+}

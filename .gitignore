@@ -10,6 +10,6 @@ test-results/
 work/npm-cache/
 work/browser-cache/
 *.tsbuildinfo
-apps/web/next-env.d.ts
+frontend/next-env.d.ts
 
 /work/
