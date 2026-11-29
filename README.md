@@ -26,6 +26,7 @@ docs/                       API sözleşmesi, veri modeli ve uygulama kapsamı
 
 Otomatik oluşturulan hesap veya operasyon verisi bulunmaz. İlk işletme yöneticisi kurulum komutuyla oluşturulur; diğer kullanıcılar işletme daveti ve e-posta doğrulamasıyla katılır.
 
+
 ## Kurulum ve çalıştırma
 
 Gerekenler: **Python 3.10**, **PostgreSQL + aynı ana sürümle uyumlu PostGIS**, **Node.js 20.9+** ve npm. PostgreSQL/PostGIS veritabanını önceden oluşturun. Yerel kurulum Docker, Redis veya Celery gerektirmez.
