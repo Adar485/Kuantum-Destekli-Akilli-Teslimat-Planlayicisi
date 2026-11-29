@@ -9,12 +9,18 @@ import { orderCsvTemplate, parseOrderCsv } from '@/lib/csv';
 export const orderLabels = {
   pending: 'Plan bekliyor',
   planned: 'Planlandı',
+  loaded: 'Araca yüklendi',
+  deferred: 'Ertelendi',
+  unserviceable: 'Teslimata uygun değil',
   delivered: 'Teslim edildi',
   cancelled: 'İptal edildi',
 };
 export const orderTones = {
   pending: 'amber',
   planned: 'blue',
+  loaded: 'purple',
+  deferred: 'amber',
+  unserviceable: 'red',
   delivered: 'green',
   cancelled: 'neutral',
 } as const;
@@ -296,7 +302,7 @@ export function OrderForm({ order, onClose }: { order?: Order; onClose: () => vo
             />
             <span>
               Koordinatların teslimat adresini gösterdiğini kontrol ettim.
-              <small>Otomatik coğrafi kodlama backend bağlantısıyla eklenecek.</small>
+              <small>Koordinatlar manuel girilir; konum doğruluğunu kontrol edin.</small>
             </span>
           </label>
         </div>

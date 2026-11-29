@@ -13,3 +13,13 @@ work/browser-cache/
 frontend/next-env.d.ts
 
 /work/
+
+# Python backend
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+backend/var/
+backend/.coverage

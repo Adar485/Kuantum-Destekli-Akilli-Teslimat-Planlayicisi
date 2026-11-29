@@ -1,81 +1,53 @@
 # Kullanıcı rolleri ve hesap akışları
 
-## Güncel giriş tasarımı
-
-Hazır hesap seçimi ve tarayıcıda tutulan kullanıcı oturumları kaldırılmıştır. Frontend yalnız API ile çalışır. E-posta ve şifreyle giriş, rol talebiyle kayıt, şifre sıfırlama isteği ve bağlantı üzerinden yeni şifre belirleme ekranları bulunur. Parola, erişim belirteci ve sıfırlama belirteci localStorage veya sessionStorage'a yazılmaz.
-
-Bu değişiklik, Word raporundaki sağlayıcıya yönlendiren OIDC giriş ekranından farklı bir frontend sözleşmesidir. Doğrudan e-posta/şifre formları kullanıcı isteği doğrultusunda eklenmiştir. Backend; bu sözleşmeyi kendi kimlik servisi veya uyumlu sağlayıcı adaptörü ile uygulamalıdır. Henüz çalışan kimlik sunucusu veya e-posta servisi yoktur.
-
-## Sayfalar
-
-| Yol                        | İşlem                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------ |
-| `/giris`                   | E-posta, şifre ve Giriş yap düğmesi; Kaydol ve Şifreni mi unuttun bağlantıları |
-| `/kaydol`                  | Ad soyad, e-posta, rol seçimi, şifre ve tekrar                                 |
-| `/sifremi-unuttum`         | E-posta ile bağlantı isteme; hesabın varlığını açıklamayan sonuç               |
-| `/sifre-sifirla?token=...` | Sunucunun gönderdiği tek kullanımlık bağlantıyla yeni şifre                    |
-| `/hesap-destegi`           | Şifremi unuttum ekranına eski bağlantılar için uyumluluk                       |
-| `/profil`                  | Kendi profil adı, erişim kapsamı, oturum sonu, yenileme ve çıkış               |
-
-Kayıt ekranında dört rol de seçilebilir. İstek `requested_role` alanıyla iletilir; seçim doğrudan yetki vermez. İşletme eşleştirmesi, e-posta doğrulaması, davet/üyelik ve rol onayı sunucunun sorumluluğudur. Yönetici rolü seçen bir kullanıcı istemci tarafından yönetici oturumuna geçirilmez.
+Hesaplar backend'de doğrulanır. Parolalar Argon2 özetiyle, oturumlar iptal edilebilir JWT ve veritabanı kaydıyla tutulur. Kimlik veya parola tarayıcı depolamasına yazılmaz.
 
 ## Roller
 
-| Rol                | Erişim kapsamı                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------- |
-| İşletme yöneticisi | İşletmenin operasyonu, filosu, deposu, kullanıcıları ve ayarları                       |
-| Planlama sorumlusu | Siparişler, filo okuma, planlama, yeniden planlama, iş takibi ve yayımlama             |
-| Sürücü             | Yalnız atanmış aracın rotası ve teslimat/yola çıkış/gecikme bildirimleri               |
-| Araştırmacı        | Anonim veri kümeleriyle deneyler; canlı plan inceleme/yayımlama ayrıca yetkilendirilir |
+| Rol | Erişim |
+|---|---|
+| ADMIN | İşletme, depo, filo, sipariş, plan, kullanıcı ve araştırma yönetimi |
+| PLANNER | Sipariş, filo okuma, başlangıç/yeniden planlama, iş takibi, yayımlama |
+| DRIVER | Yalnız atanmış araç, yayımlanmış rota ve teslimat/yola çıkış/gecikme bildirimi |
+| RESEARCHER | Veri kümeleri ve deneyler; canlı plan okuma/yayımlama ayrı publish_permission gerektirir |
 
-Menü, doğrudan sayfa erişimi ve istemci işlemleri rol politikasını kullanır. API işletme ve kaynak denetimlerini ayrıca uygulamalıdır. Son aktif yönetici kapatılamaz; e-posta ve sürücü araç ataması çakışmaları denetlenir.
+Rol ve işletme kapsamı her API isteğinde memberships üzerinden yeniden kontrol edilir. İstemcinin rol alanına veya JWT içindeki rol iddiasına tek başına güvenilmez. Sürücü araç ataması bileşik yabancı anahtar ve rol tetikleyicisiyle de denetlenir.
 
-## API sözleşmesi
+Son aktif yönetici kapatılamaz veya farklı role taşınamaz. Parola, rol veya hesap etkinliği değişikliğinde ilgili oturumlar iptal edilir.
 
-Temel adres `NEXT_PUBLIC_API_BASE_URL` ile ayarlanır; varsayılan `http://127.0.0.1:8000/api/v1` değeridir. Tüm istekler `credentials: include` kullanır.
+## Hesap açma
 
-| Uç nokta                     | İstek / yanıt                                                                               |
-| ---------------------------- | ------------------------------------------------------------------------------------------- |
-| `GET /auth/csrf`             | Genel formlar için cookie ile ilişkili `{ csrfToken }` döndürür                             |
-| `POST /auth/login`           | `{ email, password }` → etkin kullanıcı için aşağıdaki oturum nesnesi                       |
-| `POST /auth/register`        | `{ name, email, password, requested_role }` → 2xx kabul; kayıt/doğrulama/rol onayı sunucuda |
-| `POST /auth/forgot-password` | `{ email }` → hesap bulunup bulunmadığını açıklamayan 2xx yanıt                             |
-| `POST /auth/reset-password`  | `{ token, new_password }` → başarıda 2xx; geçersiz/süresi dolmuş bağlantıda 4xx             |
-| `GET /auth/session`          | Geçerli oturum nesnesi; oturum yoksa 401                                                    |
-| `POST /auth/refresh`         | Oturum yenileme; ardından istemci güncel oturumu okur                                       |
-| `POST /auth/logout`          | Sunucu oturumunu ve çerezini geçersizleştirir                                               |
-| `PATCH /auth/profile`        | Yalnız kendi görünen adı için `{ name }`                                                    |
-| `GET /users`                 | Yalnız kendi işletmesindeki kullanıcılar; yönetici yetkisi gerekir                          |
-| `POST /users/invitations`    | Yetkili yönetici tarafından kullanıcı daveti                                                |
-| `PATCH /users/{id}`          | Yetkili yönetici tarafından durum/rol/araç ataması                                          |
+İlk yönetici `python -m app.cli init-admin` ile işletme kurulumunda oluşturulur. Hazır hesap bulunmaz.
 
-Oturum yanıtı:
+Kaydol formundaki dört rol seçeneği bir taleptir. Kayıt, pasif kullanıcı ve e-posta doğrulama bağlantısı üretir; işletme üyeliği veya yönetici yetkisi vermez. Yönetici kayıtlı e-posta adresini kendi işletmesine davet ederek rolünü belirler. Davet bağlantısı kabul edilince üyelik etkinleşir.
 
-```json
-{
-  "user": {
-    "id": "user-id",
-    "name": "Kullanıcı adı",
-    "email": "kullanici@isletme.com",
-    "role": "planner",
-    "status": "active",
-    "orgId": "organization-id",
-    "orgName": "İşletme adı",
-    "publishPermission": true
-  },
-  "expiresAt": "2026-12-01T12:00:00Z",
-  "csrfToken": "server-issued-token"
-}
-```
+## Sayfalar
 
-Rol değerleri `admin`, `planner`, `driver`, `researcher`; durumlar `active`, `invited`, `disabled` şeklindedir. Sürücü için `vehicleId` sunucudan gelir. CSRF değeri bellekte tutulur ve durum değiştiren isteklerde `X-CSRF-Token` başlığıyla gönderilir. Genel formlar önce `/auth/csrf` çağırır; eksik tokenla POST yapılmaz.
+| Yol | İşlem |
+|---|---|
+| /giris | E-posta/şifre ile giriş |
+| /kaydol | Kayıt ve rol talebi |
+| /eposta-dogrula?token=… | Tek kullanımlık e-posta doğrulaması |
+| /sifremi-unuttum | Hesap varlığını açıklamadan sıfırlama isteği |
+| /sifre-sifirla?token=… | Şifre yenileme veya davet kabulü |
+| /profil | Profil adı, oturum yenileme ve çıkış |
+| /kullanicilar | İşletme yöneticisinin kullanıcı/rol işlemleri |
 
-Backend; parola saklama/doğrulama, e-posta teslimi, tek kullanımlık ve süreli sıfırlama bağlantıları, deneme sınırları, rol/işletme yetkisi, güvenli oturum çerezi ve Origin/CSRF kontrollerini uygulamalıdır. Frontend bunları yapmış gibi başarılı sonuç üretmez; ağ ve sunucu hatalarını gösterir. Sıfırlama sayfası belirteci sunucuya POST gövdesinde gönderir; başarıda token içeren URL giriş sayfasıyla değiştirilir. Sayfaların referrer politikası `no-referrer` değerindedir.
+SMTP ayarları ve mailer süreci gereklidir. Yapılandırma yokken bağlantılar tarayıcıya döndürülmez veya gönderilmiş gibi sunulmaz.
 
-## Operasyon ve deney ayrımı
+## API oturumu
 
-`GET /frontend-state` yalnız kullanıcının görebileceği kaynakları döndürmelidir. Sürücüye bütün filoyu göndermek yeterli değildir. Araştırmacı yalnız anonim veri kümelerine erişmelidir.
+Temel adres `http://127.0.0.1:8000/api/v1`; tüm tarayıcı istekleri `credentials: include` kullanır.
 
-`RunConfig.purpose` operasyon için `planning`, araştırma için `experiment` değerini alır. Araştırmada veri kümesi kimliği kullanıcı tarafından belirtilir; istemci hazır örnek veri yüklemez. Deneyler `/experiments/runs`, operasyon işleri `/planning-runs` üzerinden yürür. Deney sonucu canlı plan taslağına yazılmaz.
+1. GET /auth/csrf, imzalı token ve qsdp_csrf çerezi verir.
+2. POST /auth/login, e-posta/şifreyi doğrular; qsdp_session HttpOnly çerezi ve yeni csrfToken döndürür.
+3. GET /auth/session, frontend kullanıcı/üyelik/oturum bilgisini verir.
+4. Değiştiren isteklerde X-CSRF-Token, qsdp_csrf çereziyle aynı olmalıdır ve oturum kaydına bağlıdır.
+5. POST /auth/refresh oturumun token ve bitiş zamanını yeniler; eski JWT özeti geçersizleşir.
+6. POST /auth/logout oturumu veritabanında iptal eder ve çerezleri kaldırır.
 
-İşlem öncesi sürüm, yayımlama ve manuel durak taşıma sunucuda atomik doğrulanmalıdır. `PATCH /plan-versions/{id}/route-stops` isteği `If-Match` başlığı ve `{ vehicle_id, from_index, to_index }` gövdesiyle iletilir; sunucu sıralamayı, kilitleri ve özgün kısıtları yeniden doğrular.
+JWT HS256 imzası, iss/aud/iat/exp/sub/jti alanları, token özeti, kullanıcı etkinliği, e-posta doğrulaması ve üyelik durumu kontrol edilir. Güvenli üretim çerezi HTTPS gerektirir. CORS yalnız yapılandırılmış origin adreslerini kabul eder.
+
+Kanonik POST /auth/login username/password biçimini de kabul eder ve UserOut döndürür. Frontend email/password biçiminde SessionOut alır. Kullanıcı listesi sayfalıdır; frontend tüm sayfaları alıp kanonik alanları kendi kullanıcı modeline dönüştürür.
+
+Güncel istek/yanıt şemaları [OpenAPI](openapi.json) ve [API listesi](API.md) içindedir.

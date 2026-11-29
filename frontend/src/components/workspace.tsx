@@ -21,6 +21,7 @@ function AccessGate({ children }: { children: ReactNode }) {
     '/kaydol',
     '/sifremi-unuttum',
     '/sifre-sifirla',
+    '/eposta-dogrula',
     '/hesap-destegi',
   ].includes(path);
   useEffect(() => {

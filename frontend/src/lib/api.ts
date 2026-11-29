@@ -54,14 +54,14 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     let message = 'İstek tamamlanamadı.';
     try {
       const body = await res.json();
-      message = typeof body.detail === 'string' ? body.detail : message;
+      message =
+        typeof body.error?.message === 'string'
+          ? body.error.message
+          : typeof body.detail === 'string'
+            ? body.detail
+            : message;
     } catch {}
-    throw new ApiError(
-      res.status,
-      res.status === 409 && !path.startsWith('/auth/')
-        ? 'Plan siz çalışırken güncellendi. Verileri yenileyin.'
-        : message,
-    );
+    throw new ApiError(res.status, message);
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
@@ -74,7 +74,8 @@ export async function authRequest<T = unknown>(path: string, body: unknown): Pro
   return apiRequest<T>(path, { method: 'POST', body: JSON.stringify(body) });
 }
 export const api = {
-  snapshot: () => apiRequest<AppState>('/frontend-state'),
+  snapshot: (date?: string) =>
+    apiRequest<AppState>('/frontend-state' + (date ? '?date=' + encodeURIComponent(date) : '')),
   startRun: (config: RunConfig, state: AppState) =>
     apiRequest<PlanningRun>(
       config.purpose === 'experiment' ? '/experiments/runs' : '/planning-runs',
@@ -90,7 +91,7 @@ export const api = {
                   max_logical_qubits: config.qubits,
                   max_total_shots: config.shots,
                 },
-                qaoa: { p: config.p },
+                qaoa: { p: config.p, warm_start: config.warmStart ?? false },
               }
             : {
                 base_plan_version: state.plan.version,
@@ -105,7 +106,7 @@ export const api = {
                   max_logical_qubits: config.qubits,
                   max_total_shots: config.shots,
                 },
-                qaoa: { p: config.p },
+                qaoa: { p: config.p, warm_start: config.warmStart ?? false },
                 date: config.date,
               },
         ),

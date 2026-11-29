@@ -562,3 +562,43 @@ export function ProfilePage() {
     </div>
   );
 }
+
+export function VerifyEmailPage() {
+  const params = useSearchParams();
+  const token = params.get('token') ?? '';
+  const [state, setState] = useState<'ready' | 'loading' | 'done'>('ready');
+  const [error, setError] = useState('');
+  async function verify() {
+    setState('loading');
+    setError('');
+    try {
+      await authRequest('/auth/verify-email', { token });
+      setState('done');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'E-posta doğrulanamadı.');
+      setState('ready');
+    }
+  }
+  return (
+    <AuthLayout title="E-posta doğrulama" description="Hesabınızın e-posta adresini doğrulayın.">
+      {state === 'done' ? (
+        <p>
+          E-posta adresiniz doğrulandı. İşletme yöneticiniz üyeliğinizi onayladığında giriş
+          yapabilirsiniz.
+        </p>
+      ) : (
+        <>
+          <p>Devam etmek için e-posta adresinizi doğrulayın.</p>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <Button loading={state === 'loading'} disabled={!token} onClick={() => void verify()}>
+            E-postamı doğrula
+          </Button>
+          {!token && <p>Doğrulama bağlantısı eksik. E-postanızdaki bağlantıyı açın.</p>}
+        </>
+      )}
+      <Link href="/giris" className="auth-back">
+        Giriş ekranına dön
+      </Link>
+    </AuthLayout>
+  );
+}

@@ -87,7 +87,18 @@ export function OrdersPage() {
       </div>
       <section className="card orders-card">
         <div className="tabs-row">
-          {(['all', 'pending', 'planned', 'delivered', 'cancelled'] as const).map((t) => (
+          {(
+            [
+              'all',
+              'pending',
+              'planned',
+              'loaded',
+              'deferred',
+              'delivered',
+              'cancelled',
+              'unserviceable',
+            ] as const
+          ).map((t) => (
             <button
               key={t}
               className={`tab ${tab === t ? 'active' : ''}`}
@@ -249,13 +260,15 @@ export function OrdersPage() {
                             label={`${o.externalId} ayrıntıları`}
                             onClick={() => setDetail(o)}
                           />
-                          {o.status === 'pending' && (
+                          {['pending', 'planned', 'deferred'].includes(o.status) && (
                             <>
-                              <IconButton
-                                icon={Pencil}
-                                label={`${o.externalId} düzenle`}
-                                onClick={() => setForm(o)}
-                              />
+                              {o.status === 'pending' && (
+                                <IconButton
+                                  icon={Pencil}
+                                  label={`${o.externalId} düzenle`}
+                                  onClick={() => setForm(o)}
+                                />
+                              )}
                               <IconButton
                                 icon={X}
                                 label={`${o.externalId} iptal et`}

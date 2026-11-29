@@ -17,7 +17,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
 export const userSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(2).max(100),
-  email: z.email(),
+  email: z.union([z.email(), z.literal('')]),
   role: z.enum(roles),
   status: z.enum(['active', 'invited', 'disabled']),
   orgId: z.string().min(1),

@@ -36,6 +36,7 @@ export function PlanningForm({
       qubits: Number(f.get('qubits') ?? 16),
       shots: Number(f.get('shots') ?? 45056),
       p: Number(f.get('p') ?? 2),
+      warmStart: f.get('warmStart') === 'on',
       date,
     };
     try {
@@ -143,7 +144,7 @@ export function PlanningForm({
           <input name="seconds" type="number" min={5} max={3600} defaultValue={60} required />
         </Field>
         <Field label="Mantıksal kübit tavanı">
-          <input name="qubits" type="number" min={4} max={24} defaultValue={16} required />
+          <input name="qubits" type="number" min={4} max={16} defaultValue={16} required />
         </Field>
         <Field label="Toplam atış tavanı">
           <input
@@ -156,6 +157,10 @@ export function PlanningForm({
             required
           />
         </Field>
+        <label className="checkbox-label">
+          <input name="warmStart" type="checkbox" disabled={mode === 'classical'} />
+          <span>Warm-start QAOA kullan</span>
+        </label>
         <Field label="QAOA katman sayısı p">
           <select name="p" defaultValue="2">
             <option value="1">1 katman</option>

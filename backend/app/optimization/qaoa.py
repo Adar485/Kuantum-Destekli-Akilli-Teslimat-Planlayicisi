@@ -1,0 +1,257 @@
+"""QAOA / warm-start QAOA with real Aer execution and an explicit sampling budget."""
+
+import math
+import time
+import numpy as np
+from scipy.optimize import minimize
+from qiskit import QuantumCircuit, transpile
+from qiskit.quantum_info import Statevector
+from qiskit_aer import AerSimulator
+from qiskit_aer.noise import NoiseModel, depolarizing_error
+from .qubo import all_energies
+
+
+class BudgetReached(Exception):
+    pass
+
+
+def circuit(model, params, warm=False):
+    h, j, _ = model.ising()
+    scale = max([abs(v) for v in h] + [abs(v) for v in j.values()] + [1.0])
+    layers = len(params) // 2
+    qc = QuantumCircuit(model.n)
+    theta = None
+    if warm:
+        # Greedy feasible seed only: the exact optimum is never used to initialise QAOA.
+        bits = [0] * model.n
+        used = set()
+        changes = 0
+        covered = set()
+        for index, patch in sorted(enumerate(model.pool["patches"]), key=lambda pair: pair[1]["delta_cost"]):
+            if (
+                used.intersection(patch["affected_vehicle_ids"])
+                or changes + patch["changed_assignments"] > model.pool["budget"]
+            ):
+                continue
+            if covered.intersection(patch["covered_new_order_ids"]):
+                continue
+            if (
+                patch["delta_cost"] >= 0
+                and not patch["covered_new_order_ids"]
+                and not set(patch["affected_vehicle_ids"]).intersection(model.pool["broken_vehicles"])
+            ):
+                continue
+            bits[index] = 1
+            used.update(patch["affected_vehicle_ids"])
+            covered.update(patch["covered_new_order_ids"])
+            changes += patch["changed_assignments"]
+        start = len(model.pool["patches"])
+        for i, identity in enumerate(model.pool["new_orders"]):
+            bits[start + i] = int(identity not in covered)
+        remaining = model.pool["budget"] - changes
+        for i in reversed(range(len(model.slack_weights))):
+            weight = model.slack_weights[i]
+            if weight <= remaining:
+                bits[start + len(model.pool["new_orders"]) + i] = 1
+                remaining -= weight
+        theta = [2 * math.asin(math.sqrt(0.75 if bit else 0.25)) for bit in bits]
+        for i, value in enumerate(theta):
+            qc.ry(value, i)
+    else:
+        qc.h(range(model.n))
+    for layer in range(layers):
+        gamma, beta = params[layer], params[layers + layer]
+        for i, value in enumerate(h):
+            if value:
+                qc.rz(2 * gamma * value / scale, i)
+        for (i, k), value in j.items():
+            if value:
+                qc.rzz(2 * gamma * value / scale, i, k)
+        for i in range(model.n):
+            if warm:
+                qc.ry(-theta[i], i)
+                qc.rz(-2 * beta, i)
+                qc.ry(theta[i], i)
+            else:
+                qc.rx(2 * beta, i)
+    return qc
+
+
+def logical_counts(raw):
+    return {bitstring.replace(" ", "")[::-1]: int(value) for bitstring, value in raw.items()}
+
+
+def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=None):
+    if not 1 <= model.n <= 16:
+        raise ValueError("QUBIT_BUDGET_EXCEEDED")
+    started = time.perf_counter()
+    deadline = started + seconds
+    rng = np.random.default_rng(config["seed"])
+    mode = config["backend"]
+    p = config["p"]
+    eval_shots = config.get("shots", 1024)
+    final_shots = config.get("final_shots", 4096)
+    n_evaluations = 0
+    used_shots = 0
+    best_params = None
+    best_value = float("inf")
+    build_ms = 0
+    transpile_ms = 0
+    noise = None
+    if mode == "noisy":
+        noise = NoiseModel()
+        noise.add_all_qubit_quantum_error(depolarizing_error(0.001, 1), ["rz", "sx", "x"])
+        noise.add_all_qubit_quantum_error(depolarizing_error(0.01, 2), ["cx"])
+    backend = AerSimulator(
+        noise_model=noise,
+        seed_simulator=config["seed"],
+        max_parallel_threads=1,
+        basis_gates=["rz", "sx", "x", "cx"],
+    )
+    bits, energies = all_energies(model)
+
+    def guard():
+        check()
+        if time.perf_counter() > deadline:
+            raise BudgetReached()
+
+    def sample(params, shots):
+        nonlocal build_ms, transpile_ms
+        begin = time.perf_counter()
+        qc = circuit(model, params, config.get("warm_start", False))
+        qc.measure_all()
+        build_ms += (time.perf_counter() - begin) * 1000
+        begin = time.perf_counter()
+        if mode == "qpu":
+            if qpu is None:
+                raise ValueError("QPU_NOT_CONFIGURED")
+            return qpu(qc, shots, max(1, deadline - time.perf_counter()))
+        compiled = transpile(
+            qc,
+            backend,
+            optimization_level=1,
+            seed_transpiler=config["seed"],
+        )
+        transpile_ms += (time.perf_counter() - begin) * 1000
+        raw = (
+            backend.run(compiled, shots=shots, seed_simulator=config["seed"] + n_evaluations)
+            .result()
+            .get_counts()
+        )
+        return logical_counts(raw)
+
+    def objective(params):
+        nonlocal n_evaluations, used_shots, best_params, best_value, build_ms
+        guard()
+        if mode != "statevector" and used_shots + eval_shots + final_shots > max_total_shots:
+            raise BudgetReached()
+        if mode == "statevector":
+            begin = time.perf_counter()
+            state = Statevector.from_instruction(circuit(model, params, config.get("warm_start", False)))
+            build_ms += (time.perf_counter() - begin) * 1000
+            value = float(np.dot(state.probabilities(), energies))
+        else:
+            counts = sample(params, eval_shots)
+            used_shots += eval_shots
+            value = (
+                sum(model.energy(list(map(int, key))) * count for key, count in counts.items()) / eval_shots
+            )
+        n_evaluations += 1
+        if value < best_value:
+            best_value = value
+            best_params = np.asarray(params).copy()
+        return value
+
+    optimize_started = time.perf_counter()
+    for restart in range(config.get("restarts", 1)):
+        params = rng.uniform(0, np.pi, 2 * p)
+        try:
+            minimize(
+                objective,
+                params,
+                method="COBYLA",
+                options={"maxiter": config.get("maxiter", 30), "rhobeg": 0.5},
+            )
+        except BudgetReached:
+            break
+    optimize_ms = (time.perf_counter() - optimize_started) * 1000
+    if best_params is None:
+        raise ValueError("COMPUTE_BUDGET_EXCEEDED")
+    check()
+    if used_shots + final_shots > max_total_shots:
+        raise ValueError("SHOT_BUDGET_EXCEEDED")
+    sample_started = time.perf_counter()
+    counts = sample(best_params, final_shots)
+    used_shots += final_shots
+    sample_ms = (time.perf_counter() - sample_started) * 1000
+    feasible = [list(map(int, key)) for key in counts if model.feasible(list(map(int, key)))]
+    best = min(feasible, key=model.objective) if feasible else None
+    exact_values = [model.objective(state) for state in bits if model.feasible(state)]
+    optimum = min(exact_values) if exact_values else None
+
+    def optimal(key):
+        state = list(map(int, key))
+        return optimum is not None and model.feasible(state) and abs(model.objective(state) - optimum) < 1e-7
+
+    prob_optimal = (
+        sum(value for key, value in counts.items() if optimal(key)) / final_shots
+        if optimum is not None
+        else None
+    )
+    if mode == "statevector" and optimum is not None:
+        probabilities = Statevector.from_instruction(
+            circuit(model, best_params, config.get("warm_start", False))
+        ).probabilities()
+        prob_optimal = float(
+            sum(
+                probabilities[i]
+                for i, state in enumerate(bits)
+                if model.feasible(state) and abs(model.objective(state) - optimum) < 1e-7
+            )
+        )
+    compiled = transpile(
+        circuit(model, best_params, config.get("warm_start", False)),
+        basis_gates=["rz", "sx", "x", "cx"],
+        seed_transpiler=config["seed"],
+    )
+    return {
+        "bits": best,
+        "objective": model.objective(best) if best is not None else None,
+        "counts": counts,
+        "quantum": {
+            "backend": mode,
+            "n_qubits": model.n,
+            "p": p,
+            "warm_start": config.get("warm_start", False),
+            "shots_per_eval": 0 if mode == "statevector" else eval_shots,
+            "final_shots": final_shots,
+            "optimizer": "COBYLA",
+            "n_evaluations": n_evaluations,
+            "optimal_params": best_params.tolist(),
+            "best_energy": best_value,
+            "qubo": model.artifact(),
+            "bit_order": model.names,
+            "counts": counts,
+            "prob_optimal": prob_optimal,
+            "raw_feasible_rate": sum(
+                count for key, count in counts.items() if model.feasible(list(map(int, key)))
+            )
+            / final_shots,
+            "timing": {
+                "build_ms": build_ms,
+                "transpile_ms": transpile_ms,
+                "optimize_ms": optimize_ms,
+                "sample_ms": sample_ms,
+                "total_ms": (time.perf_counter() - started) * 1000,
+            },
+            "seed": config["seed"],
+        },
+        "metrics": {
+            "total_shots": used_shots,
+            "circuit_depth": compiled.depth(),
+            "two_qubit_gate_count": sum(
+                instruction.operation.num_qubits == 2 for instruction in compiled.data
+            ),
+            "noise_model": "depolarizing_1q_0.001_2q_0.01" if mode == "noisy" else None,
+        },
+    }

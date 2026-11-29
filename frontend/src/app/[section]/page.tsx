@@ -13,6 +13,7 @@ import {
   RegisterPage,
   ForgotPasswordPage,
   ResetPasswordPage,
+  VerifyEmailPage,
   AccountHelpPage,
   ForbiddenPage,
   ProfilePage,
@@ -21,6 +22,7 @@ import { UsersPage } from '@/components/users-page';
 const pages = {
   giris: { title: 'Giriş', component: LoginPage },
   kaydol: { title: 'Kaydol', component: RegisterPage },
+  'eposta-dogrula': { title: 'E-posta doğrulama', component: VerifyEmailPage },
   'sifremi-unuttum': { title: 'Şifremi unuttum', component: ForgotPasswordPage },
   'sifre-sifirla': { title: 'Şifre yenileme', component: ResetPasswordPage },
   'hesap-destegi': { title: 'Hesap desteği', component: AccountHelpPage },

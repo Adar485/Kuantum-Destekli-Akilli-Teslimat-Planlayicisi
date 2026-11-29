@@ -1,0 +1,159 @@
+"""Road matrices and PyVRP integration. No database or HTTP request objects enter solvers."""
+
+import math
+import time
+from datetime import datetime
+import httpx
+import numpy as np
+from pyvrp import Model
+from pyvrp.stop import MaxRuntime, MaxIterations
+
+
+def haversine(a, b):
+    lat1, lat2 = map(math.radians, [a["lat"], b["lat"]])
+    dlat = lat2 - lat1
+    dlng = math.radians(b["lng"] - a["lng"])
+    return (
+        6371008.8
+        * 2
+        * math.atan2(
+            math.sqrt(math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlng / 2) ** 2),
+            math.sqrt(
+                max(
+                    0,
+                    1 - (math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlng / 2) ** 2),
+                )
+            ),
+        )
+    )
+
+
+def coordinate_list(snapshot):
+    return [snapshot["depot"]["location"]] + [o["location"] for o in snapshot["orders"]]
+
+
+def fetch_matrix(snapshot, fallback=None):
+    coordinates = coordinate_list(snapshot)
+    settings = snapshot["settings"]
+    size = len(coordinates)
+    if settings.get("osrm_enabled", True):
+        url = (
+            settings["osrm_base_url"].rstrip("/")
+            + "/table/v1/driving/"
+            + ";".join(str(p["lng"]) + "," + str(p["lat"]) for p in coordinates)
+        )
+        try:
+            with httpx.Client(timeout=httpx.Timeout(15, connect=5), follow_redirects=False) as client:
+                response = client.get(url, params={"annotations": "distance,duration"})
+                response.raise_for_status()
+                body = response.json()
+            d = np.asarray(body["distances"], dtype=float)
+            t = np.asarray(body["durations"], dtype=float)
+            if (
+                body.get("code") != "Ok"
+                or d.shape != (size, size)
+                or t.shape != (size, size)
+                or not np.isfinite(d).all()
+                or not np.isfinite(t).all()
+            ):
+                raise ValueError("Invalid OSRM matrix")
+            return {
+                "provider": "OSRM",
+                "distances_m": np.rint(d).astype(int).tolist(),
+                "durations_s": np.rint(t).astype(int).tolist(),
+            }
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            pass
+    if fallback is None:
+        raise ValueError("POSTGIS_FALLBACK_REQUIRED")
+    return fallback()
+
+
+def pyvrp_assign(snapshot, seconds=5, seed=11, check=lambda: None, iterations=None):
+    model = Model()
+    depot_info = snapshot["depot"]
+    orders = [o for o in snapshot["orders"] if o["status"] not in {"CANCELLED", "UNSERVICEABLE"}]
+    vehicles = snapshot["vehicles"]
+    if not orders:
+        return {}, []
+
+    def seconds_clock(value):
+        h, m, *_ = str(value).split(":")
+        return int(h) * 3600 + int(m) * 60
+
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo("Europe/Istanbul")
+    day = datetime.fromisoformat(snapshot["plan_date"]).replace(tzinfo=zone)
+
+    def offset(stamp):
+        return max(0, round((datetime.fromisoformat(stamp.replace("Z", "+00:00")) - day).total_seconds()))
+
+    def xy(location):
+        return round(location["lng"] * 1000000), round(location["lat"] * 1000000)
+
+    depot = model.add_depot(
+        *xy(depot_info["location"]),
+        tw_early=seconds_clock(depot_info["open_time"]),
+        tw_late=seconds_clock(depot_info["close_time"]),
+    )
+    locations = [(depot, 0)]
+    prize = max(1000000, max(max(r) for r in snapshot["matrix"]["distances_m"]) * len(orders) * 100000)
+    original_index = {o["id"]: i + 1 for i, o in enumerate(snapshot["orders"])}
+    for order in orders:
+        client = model.add_client(
+            *xy(order["location"]),
+            delivery=[order["weight_g"], order["volume_cm3"]],
+            service_duration=order["service_time_s"],
+            tw_early=offset(order["window_start"]),
+            tw_late=offset(order["window_end"]),
+            release_time=offset(order["ready_at"]) if order.get("ready_at") else 0,
+            required=False,
+            prize=prize,
+            name=order["id"],
+        )
+        locations.append((client, original_index[order["id"]]))
+    for vehicle in vehicles:
+        model.add_vehicle_type(
+            num_available=1,
+            capacity=[vehicle["capacity_weight_g"], vehicle["capacity_volume_cm3"]],
+            start_depot=depot,
+            end_depot=depot,
+            tw_early=max(seconds_clock(vehicle["shift_start"]), seconds_clock(depot_info["open_time"])),
+            tw_late=min(seconds_clock(vehicle["shift_end"]), seconds_clock(depot_info["close_time"])),
+            unit_distance_cost=round(float(vehicle.get("cost_per_km", 1)) * 100),
+            fixed_cost=round(float(vehicle.get("fixed_cost", 0)) * 100000),
+            reload_depots=[depot],
+            max_reloads=1,
+            name=vehicle["id"],
+        )
+    for a, i in locations:
+        for b, j in locations:
+            # PyVRP 0.11 has no depot service_duration. Charging loading on each
+            # depot-to-customer edge also covers reloads between successive trips.
+            loading = depot_info["loading_time_s"] if i == 0 and j != 0 else 0
+            model.add_edge(
+                a,
+                b,
+                distance=snapshot["matrix"]["distances_m"][i][j],
+                duration=snapshot["matrix"]["durations_s"][i][j] + loading,
+            )
+    stop = MaxRuntime(seconds) if iterations is None else MaxIterations(iterations)
+    last = [0.0]
+
+    def stopping(cost):
+        if time.monotonic() - last[0] > 0.2:
+            check()
+            last[0] = time.monotonic()
+        return stop(cost)
+
+    result = model.solve(stopping, seed=seed, display=False, collect_stats=False)
+    if not result.best.is_feasible():
+        return {}, [o["id"] for o in orders]
+    assignments = {}
+    for route in result.best.routes():
+        assignments[vehicles[route.vehicle_type()]["id"]] = [
+            [orders[index - 1]["id"] for index in trip.visits()] for trip in route.trips()
+        ]
+    served = {identity for waves in assignments.values() for ids in waves for identity in ids}
+    return assignments, [o["id"] for o in orders if o["id"] not in served]

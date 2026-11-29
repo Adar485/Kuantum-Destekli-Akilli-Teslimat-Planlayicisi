@@ -34,6 +34,7 @@ const plan = z.object({
 });
 const config = z.object({
   purpose: z.enum(['planning', 'experiment']).optional(),
+  warmStart: z.boolean().optional(),
   datasetId: z.string().optional(),
   mode,
   changeBudget: z.number().int().min(0),
@@ -48,14 +49,29 @@ export const storedSchema: z.ZodType<AppState> = z
     schemaVersion: z.literal(1),
     revision: z.number().int().nonnegative(),
     orders: z.array(
-      orderSchema.safeExtend({
+      z.object({
+        ...orderSchema.shape,
+        district: z.string(),
+        serviceMinutes: z.number().nonnegative(),
         id: z.string(),
-        status: z.enum(['pending', 'planned', 'delivered', 'cancelled']),
+        status: z.enum([
+          'pending',
+          'planned',
+          'loaded',
+          'delivered',
+          'cancelled',
+          'deferred',
+          'unserviceable',
+        ]),
         packageLocation: z.string(),
       }),
     ),
     vehicles: z.array(
-      vehicleSchema.safeExtend({ id: z.string(), color: z.string().regex(/^#[0-9a-f]{6}$/i) }),
+      vehicleSchema.safeExtend({
+        id: z.string(),
+        plate: z.string().min(2),
+        color: z.string().regex(/^#[0-9a-f]{6}$/i),
+      }),
     ),
     plan,
     draft: plan.nullable(),
@@ -71,6 +87,18 @@ export const storedSchema: z.ZodType<AppState> = z
         result: plan.optional(),
         diagnostics: z.array(z.string()),
         elapsedSeconds: z.number().nonnegative(),
+        metrics: z
+          .object({
+            raw_feasible_rate: z.number().optional(),
+            total_shots: z.number().optional(),
+            sample_count: z.number().optional(),
+            logical_qubits: z.number().optional(),
+            objective: z.number().optional(),
+            best_energy: z.number().optional(),
+            pool_hash: z.string().optional(),
+          })
+          .catchall(z.unknown())
+          .optional(),
       }),
     ),
     activity: z.array(

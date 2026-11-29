@@ -1,0 +1,25 @@
+[project]
+name = "quantum-delivery-backend"
+version = "0.1.0"
+description = "Multi-tenant delivery planning API and reproducible quantum route repair"
+requires-python = ">=3.10,<3.13"
+# Shared Python 3.10: retain compatibility with the reported Gradio, TensorFlow,
+# google-genai and IBM SDK requirements instead of forcing an isolated install.
+dependencies = [
+  "fastapi==0.124.4", "uvicorn[standard]>=0.30,<0.55",
+  "sqlalchemy>=2.0,<2.1", "alembic>=1.14,<2", "psycopg[binary]>=3.2,<4",
+  "geoalchemy2>=0.16,<1", "pydantic==2.12.4", "pydantic-settings>=2.7,<3", "starlette==0.50.0", "python-dateutil==2.9.0.post0", "websockets==15.0.1", "email-validator>=2.2,<3",
+  "argon2-cffi>=23,<26", "itsdangerous>=2.2,<3", "PyJWT>=2.9,<3", "python-multipart>=0.0.18,<1",
+  "httpx==0.28.1", "numpy==2.1.3", "scipy>=1.14,<1.16", "pyvrp==0.11.3", "tzdata>=2025.2", "qiskit>=2.6,<2.7", "qiskit-aer>=0.17,<0.18"
+]
+[project.optional-dependencies]
+ibm = ["qiskit-ibm-runtime==0.48.1"]
+dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "ruff>=0.9,<1"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+[tool.ruff]
+target-version = "py310"
+line-length = 110
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

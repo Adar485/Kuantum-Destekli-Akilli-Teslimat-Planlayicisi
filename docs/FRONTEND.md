@@ -12,7 +12,7 @@ Proje kökünde `npm ci`, ardından `npm run dev` çalıştırın. Arayüz `http
 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1
 ```
 
-Backend henüz iskelettir. Ekranlar açılır; giriş, kayıt, e-posta gönderimi ve operasyon işlemlerinin tamamlanması gerçek API uygulamasını gerektirir. Bağlantı kesilince hazır hesaplara veya yerel verilere geçilmez.
+Backend uygulaması backend/ klasöründe tamamlanmıştır. Giriş, kayıt, operasyon ve optimizasyon uçları gerçek PostgreSQL verisiyle çalışır; e-posta gönderimi SMTP yapılandırması gerektirir. Kurulum için backend/README.md ve docs/API.md dosyalarına bakın. Bağlantı kesilince hazır hesaplara veya yerel verilere geçilmez.
 
 ## Ekranlar
 

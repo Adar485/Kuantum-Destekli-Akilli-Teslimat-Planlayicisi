@@ -24,10 +24,10 @@ export function ExperimentsPage() {
       config: r.config,
       source: 'api',
       timing_seconds: r.elapsedSeconds,
-      raw_feasible_rate: null,
-      total_shots: null,
-      logical_qubits: null,
-      objective_value: null,
+      raw_feasible_rate: r.metrics?.raw_feasible_rate ?? null,
+      total_shots: r.metrics?.total_shots ?? null,
+      logical_qubits: r.metrics?.logical_qubits ?? null,
+      objective_value: r.metrics?.objective ?? null,
       diagnostics: r.diagnostics,
     }));
     downloadFile(
@@ -157,8 +157,18 @@ export function ExperimentsPage() {
                         <Tag tone="amber">API</Tag>
                       </td>
                       <td>{STATUS_LABELS[r.status]}</td>
-                      <td>Ölçülmedi</td>
-                      <td>Veri bekleniyor</td>
+                      <td>
+                        {r.metrics?.raw_feasible_rate === undefined
+                          ? 'Ölçülmedi'
+                          : number(100 * r.metrics.raw_feasible_rate, 1) + '%'}
+                      </td>
+                      <td>
+                        {r.metrics?.total_shots === undefined
+                          ? r.metrics?.sample_count === undefined
+                            ? 'Veri bekleniyor'
+                            : number(r.metrics.sample_count) + ' örnek'
+                          : number(r.metrics.total_shots)}
+                      </td>
                       <td>{number(r.elapsedSeconds, 1)} sn</td>
                     </tr>
                   ))}
@@ -170,7 +180,7 @@ export function ExperimentsPage() {
           <Empty
             icon={FlaskConical}
             title="Deney kayıtlarınız burada birikecek"
-            description="Bir yöntem seçerek ilk deney akışını başlatın. Gerçek performans ölçümü, backend ve kuantum modülü bağlandıktan sonra yapılır."
+            description="Bir yöntem seçerek ilk deney akışını başlatın. Ölçümler tamamlanan backend çalıştırmalarından alınır."
           />
         )}
       </section>
@@ -207,7 +217,11 @@ export function ExperimentsPage() {
                   </div>
                   <div>
                     <dt>Gerçek enerji ölçümü</dt>
-                    <dd>Yok</dd>
+                    <dd>
+                      {r.metrics?.best_energy === undefined
+                        ? 'Ölçülmedi'
+                        : number(r.metrics.best_energy, 3)}
+                    </dd>
                   </div>
                 </dl>
               </div>

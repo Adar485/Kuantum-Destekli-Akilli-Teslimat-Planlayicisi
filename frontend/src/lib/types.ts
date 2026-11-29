@@ -8,7 +8,8 @@ export type Section =
   | 'deneyler'
   | 'surucu'
   | 'ayarlar';
-export type OrderStatus = 'pending' | 'planned' | 'delivered' | 'cancelled';
+export type OrderStatus =
+  'pending' | 'planned' | 'loaded' | 'delivered' | 'cancelled' | 'deferred' | 'unserviceable';
 export type SolverMode = 'classical' | 'qaoa_statevector' | 'qaoa_noisy_simulator' | 'qpu';
 export type RunStatus =
   | 'QUEUED'
@@ -77,6 +78,7 @@ export interface Plan {
 export interface RunConfig {
   purpose?: 'planning' | 'experiment';
   datasetId?: string;
+  warmStart?: boolean;
   mode: SolverMode;
   changeBudget: number;
   seconds: number;
@@ -96,6 +98,16 @@ export interface PlanningRun {
   result?: Plan;
   diagnostics: string[];
   elapsedSeconds: number;
+  metrics?: {
+    raw_feasible_rate?: number;
+    total_shots?: number;
+    sample_count?: number;
+    logical_qubits?: number;
+    objective?: number;
+    best_energy?: number;
+    pool_hash?: string;
+    [key: string]: unknown;
+  };
 }
 export interface Activity {
   vehicleId?: string;

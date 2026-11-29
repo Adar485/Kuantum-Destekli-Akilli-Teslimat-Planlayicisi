@@ -68,17 +68,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const reload = useCallback(async () => {
     try {
-      const next = storedSchema.parse(await api.snapshot());
+      const next = storedSchema.parse(await api.snapshot(date));
       commit(() => next);
       setLoadError(null);
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : 'Veriler yüklenemedi.');
     }
-  }, [commit]);
+  }, [commit, date]);
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {
-      void reload().finally(() => { if (!cancelled) setReady(true); });
+      void reload().finally(() => {
+        if (!cancelled) setReady(true);
+      });
     }, 0);
     return () => {
       cancelled = true;
@@ -160,8 +162,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   async function cancelOrder(id: string) {
     auth.requirePermission('orders:write');
     const order = ref.current.orders.find((o) => o.id === id);
-    if (!order || order.status !== 'pending')
-      throw new Error('Yalnız plan bekleyen sipariş iptal edilebilir.');
+    if (!order || !['pending', 'planned', 'deferred'].includes(order.status))
+      throw new Error('Yalnız henüz araca yüklenmemiş sipariş iptal edilebilir.');
     await mutation('/events', 'POST', {
       event_id: uid('event'),
       type: 'ORDER_CANCELLED',
@@ -262,7 +264,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     auth.requirePermission('delivery:write');
     const s = ref.current,
       o = s.orders.find((o) => o.id === id);
-    if (!o || o.status !== 'planned') throw new Error('Bu sipariş teslimata açık değil.');
+    if (!o || !['planned', 'loaded'].includes(o.status))
+      throw new Error('Bu sipariş teslimata açık değil.');
     const route = s.plan.routes.find((r) => r.stops.some((t) => t.orderId === id));
     if (auth.user?.role === 'driver' && route?.vehicleId !== auth.user.vehicleId)
       throw new Error('Bu teslimat size atanmış araca ait değil.');

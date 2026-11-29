@@ -137,7 +137,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const loadUsers = useCallback(async () => {
     requirePermission('users:manage');
-    const directory = z.array(userSchema).parse(await apiRequest('/users'));
+    const raw: Record<string, unknown>[] = [];
+    for (let page = 1; ; page++) {
+      const response = await apiRequest<unknown>('/users?page=' + page + '&page_size=200');
+      if (Array.isArray(response)) {
+        raw.push(...response);
+        break;
+      }
+      const result = response as { items: Record<string, unknown>[]; total: number };
+      raw.push(...result.items);
+      if (!result.items.length || raw.length >= result.total) break;
+    }
+    const directory = z.array(userSchema).parse(
+      raw.map((entry: Record<string, unknown>) =>
+        'full_name' in entry
+          ? {
+              id: entry.id,
+              name: entry.full_name,
+              email: entry.email ?? '',
+              role: String(entry.role).toLowerCase(),
+              status: entry.status,
+              orgId: entry.org_id,
+              orgName: entry.org_name,
+              vehicleId: entry.vehicle_id ?? undefined,
+              publishPermission: entry.publish_permission,
+            }
+          : entry,
+      ),
+    );
     usersRef.current = directory;
     setUsers(directory);
   }, [requirePermission]);
