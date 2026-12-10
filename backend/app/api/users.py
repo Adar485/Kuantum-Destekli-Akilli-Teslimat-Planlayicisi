@@ -84,7 +84,6 @@ def create_user(body: UserCreate, p: Principal = Depends(get_principal), db: Ses
         org_id=p.org_id,
         role=body.role,
         status="active" if body.is_active else "disabled",
-        publish_permission=body.role in {Role.ADMIN, Role.PLANNER},
     )
     db.add(member)
     audit(db, p, "USER_CREATED", "users", user.id)
@@ -125,7 +124,6 @@ def invite(
         org_id=p.org_id,
         role=Role(body.role.upper()),
         status="disabled" if body.status == "disabled" else "invited",
-        publish_permission=body.publishPermission,
     )
     db.add(member)
     db.flush()
@@ -207,11 +205,6 @@ def patch_user(
     member.status = status
     if status == "active":
         user.is_active = True
-    member.publish_permission = (
-        False
-        if role == Role.DRIVER
-        else (body.publishPermission if body.publishPermission is not None else member.publish_permission)
-    )
     if body.full_name or body.name:
         user.full_name = body.full_name or body.name
     if body.password:

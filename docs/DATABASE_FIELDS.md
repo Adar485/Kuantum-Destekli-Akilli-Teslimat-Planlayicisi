@@ -163,9 +163,8 @@ Uygulama tabloları: 26. Kimlikler UUID, coğrafi alanlar WGS84 geography türü
 | Alan | Tür | Boş olabilir | İlişki |
 |---|---|---|---|
 | user_id | UUID | Hayır | users.id |
-| role | VARCHAR(10) | Hayır |  |
+| role | VARCHAR(6) | Hayır |  |
 | status | VARCHAR | Hayır |  |
-| publish_permission | BOOLEAN | Hayır |  |
 | id | UUID | Hayır |  |
 | created_at | DATETIME | Hayır |  |
 | org_id | UUID | Hayır | organizations.id |
@@ -384,7 +383,7 @@ Uygulama tabloları: 26. Kimlikler UUID, coğrafi alanlar WGS84 geography türü
 | email | VARCHAR(254) | Evet |  |
 | full_name | TEXT | Hayır |  |
 | password_hash | TEXT | Evet |  |
-| role | VARCHAR(10) | Hayır |  |
+| role | VARCHAR(6) | Hayır |  |
 | is_active | BOOLEAN | Hayır |  |
 | email_verified | BOOLEAN | Hayır |  |
 | last_login_at | DATETIME | Evet |  |

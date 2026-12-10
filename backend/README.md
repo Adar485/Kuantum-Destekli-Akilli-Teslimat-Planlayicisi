@@ -85,6 +85,12 @@ Frontend için proje kökünde `npm ci`, `npm run dev` çalıştırın. API adre
 
 ## 5. Hesap, davet ve e-posta
 
+SMTP henüz kurulmamışsa, veritabanına erişimi olan operatör backend klasöründe
+`py -3.10 -m app.cli reset-password` çalıştırabilir. Komut hesap e-postasını ve
+yeni şifreyi iki kez ister; şifre terminalde görünmez. Şifre 12-128 karakter
+olmalıdır. Eski oturumlar ve kullanılmamış hesap işlem bağlantıları iptal edilir.
+Komut hesabı etkinleştirmez ve kullanıcı rollerini değiştirmez.
+
 İlk yönetici CLI ile oluşturulur. Yönetici diğer kullanıcıları e-postayla davet eder. Kaydol ekranındaki rol yalnız taleptir; kayıt ve e-posta doğrulaması işletme üyeliğini otomatik açmaz.
 
 SMTP ayarlarını `.env` içinde doldurun:
@@ -153,3 +159,9 @@ Sanal ortam zorunlu değildir. Kullanıcının mevcut TensorFlow 2.19, Gradio 6.
 Proje ana klasöründe `py -3.10 -m pip install -r backend/requirements.txt` mevcut ortamı bu sürümlerle uzlaştırır. Ardından `py -3.10 -m pip check` ile bilgisayardaki diğer paketlerin kısıtları da kontrol edilebilir. Bu sürüm kümesi çıktıda bildirilen çakışmaları hedefler; kurulu diğer bütün paketler test ortamında bulunmaz.
 
 Mevcut qiskit-ibm-runtime 0.49.0 Pydantic >=2.13 istediğinden Gradio kısıtıyla çakışır. Ortak ortam için isteğe bağlı IBM bağımlılığı 0.48.1 sürümüne sabitlenmiştir; Pydantic 2.12.4 ile import ve bağımlılık denetimi doğrulanmıştır.
+
+## İki rollü yetkilendirme
+
+Yalnız ADMIN ve DRIVER kullanılır. Yönetici operasyon, planlama, yayımlama, kullanıcı ve araştırma/deney işlemlerinin tamamına sahiptir. Sürücü kendi aracının rota ve teslimat işlemleriyle sınırlıdır. Kayıt formunda yönetici seçmek tek başına yönetici erişimi vermez; doğrulama ve işletme onayı gerekir.
+
+Mevcut kurulumda backend klasöründe `py -3.10 -m app.cli migrate` çalıştırılır veya AUTO_MIGRATE açıkken API yeniden başlatılır. `0004_two_roles` eski planlama/araştırma rollerini ADMIN yapar, hesap etkinlik durumlarını korur ve publish_permission alanını kaldırır. Veritabanını yeniden oluşturmayın. Kod güncellemesinden sonra API ve worker süreçlerini yeniden başlatın. Yetkisi değişen hesaplar yeniden giriş yapmalıdır. Ayrıntılar: [rol akışları](../docs/ROLES_AND_AUTH.md).

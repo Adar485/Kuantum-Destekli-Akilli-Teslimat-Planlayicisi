@@ -1,30 +1,65 @@
 import { TEST_USERS } from './fixtures/accounts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { can, canVisit, scopeState, validateUserChange, safeReturnTo } from '../src/lib/access';
+import {
+  can,
+  canVisit,
+  scopeState,
+  validateUserChange,
+  safeReturnTo,
+  roles,
+  userSchema,
+} from '../src/lib/access';
 import { createSeed } from './fixtures/operational';
 import { createExperimentState } from './fixtures/experiment';
-const [admin, planner, driver, researcher] = TEST_USERS;
-test('roles grant the documented tasks, never user management to planners or drivers', () => {
-  assert.ok(can(admin, 'users:manage'));
-  assert.ok(can(planner, 'plans:publish'));
-  assert.equal(can(planner, 'fleet:write'), false);
-  assert.equal(can(planner, 'users:manage'), false);
-  assert.equal(can(driver, 'plans:run'), false);
+const [admin, driver] = TEST_USERS;
+test('only admin and driver roles exist; admin owns planning and research permissions', () => {
+  assert.deepEqual(roles, ['admin', 'driver']);
+  for (const permission of [
+    'orders:write',
+    'fleet:write',
+    'plans:run',
+    'plans:publish',
+    'research:run',
+    'users:manage',
+    'settings:write',
+    'delivery:write',
+  ] as const)
+    assert.ok(can(admin, permission));
   assert.ok(can(driver, 'delivery:write'));
-  assert.equal(can(researcher, 'plans:publish'), false);
-  assert.ok(can(researcher, 'research:run'));
+  for (const permission of [
+    'orders:write',
+    'fleet:write',
+    'plans:run',
+    'plans:publish',
+    'research:run',
+    'users:manage',
+    'settings:write',
+  ] as const)
+    assert.equal(can(driver, permission), false);
+  for (const role of ['planner', 'researcher'])
+    assert.equal(userSchema.safeParse({ ...admin, role }).success, false);
 });
-test('direct page access is restricted and explicit researcher publishing grant is separate', () => {
-  for (const path of ['/siparisler', '/filo', '/ayarlar', '/kullanicilar', '/deneyler'])
+test('page access grants admin every operation and limits driver to own work', () => {
+  for (const path of [
+    '/',
+    '/siparisler',
+    '/filo',
+    '/rotalar',
+    '/yeniden-planlama',
+    '/isler',
+    '/ayarlar',
+    '/kullanicilar',
+    '/deneyler',
+  ]) {
+    assert.ok(canVisit(admin, path));
     assert.equal(canVisit(driver, path), false);
+  }
   assert.ok(canVisit(driver, '/surucu'));
-  assert.ok(canVisit(researcher, '/deneyler'));
-  assert.equal(canVisit(researcher, '/rotalar'), false);
-  assert.ok(canVisit({ ...researcher, publishPermission: true }, '/rotalar'));
-  assert.ok(can({ ...researcher, publishPermission: true }, 'plans:publish'));
-  assert.equal(canVisit({ ...planner, status: 'disabled' }, '/'), false);
+  assert.ok(canVisit(driver, '/profil'));
+  assert.equal(canVisit({ ...admin, status: 'disabled' }, '/'), false);
 });
+
 test('driver presentation contains only the assigned vehicle and its orders', () => {
   const s = scopeState(createSeed(), driver);
   assert.deepEqual(
@@ -39,25 +74,22 @@ test('driver presentation contains only the assigned vehicle and its orders', ()
   assert.equal(s.runs.length, 0);
   assert.equal(s.draft, null);
 });
-test('researcher presentation excludes customer names, addresses, fleet and live plans', () => {
-  const s = scopeState(createSeed(), researcher);
-  assert.equal(s.orders.length, 0);
-  assert.equal(s.vehicles.length, 0);
-  assert.equal(s.plan.routes.length, 0);
-  assert.equal(s.draft, null);
-  assert.equal(s.activity.length, 0);
+test('admin retains the entire operational state and experiment access', () => {
+  const original = createSeed();
+  assert.deepEqual(scopeState(original, admin), original);
 });
+
 test('user changes reject cross organization access, duplicates and last-admin removal', () => {
   assert.throws(
-    () => validateUserChange({ ...planner, name: 'A B' }, TEST_USERS, planner, ['v1']),
+    () => validateUserChange({ ...driver, name: 'A B' }, TEST_USERS, driver, ['v1']),
     /yetkiniz/,
   );
   assert.throws(
-    () => validateUserChange({ ...planner, orgId: 'other' }, TEST_USERS, admin, ['v1']),
+    () => validateUserChange({ ...driver, orgId: 'other' }, TEST_USERS, admin, ['v1']),
     /Başka işletme/,
   );
   assert.throws(
-    () => validateUserChange({ ...planner, email: admin.email }, TEST_USERS, admin, ['v1']),
+    () => validateUserChange({ ...driver, email: admin.email }, TEST_USERS, admin, ['v1']),
     /zaten/,
   );
   assert.throws(

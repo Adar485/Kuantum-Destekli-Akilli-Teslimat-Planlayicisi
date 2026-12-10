@@ -34,6 +34,8 @@ Backend uygulaması backend/ klasöründe tamamlanmıştır. Giriş, kayıt, ope
 | `/kullanicilar`     | Kullanıcı daveti, rol/durum ve araç ataması               |
 | `/profil`           | Kendi profil bilgileri, oturum yenileme ve çıkış          |
 
+Yalnız yönetici ve sürücü rolleri vardır. Yönetici bütün operasyon ve deney ekranlarını kullanır; sürücü yalnız kendi rotasına ve profil ekranına erişir. Kayıt/davet ve kullanıcı düzenleme listeleri yalnız bu iki rolü gösterir.
+
 [Hesap ve rol sözleşmesi](ROLES_AND_AUTH.md), genel formların ve yetkilerin ayrıntılarını açıklar.
 
 ## Veri ve görev sözleşmesi
@@ -59,7 +61,7 @@ SSE kesilirse aynı iş GET ile sorgulanır; yeni optimizasyon işi gönderilmez
 
 ## Tasarım
 
-`globals.css` temel yerleşimi, `access.css` hesap ekranlarını, en son yüklenen `theme.css` ortak krem–turkuaz paleti tanımlar. Kartlar ve alanlar aynı renk değişkenlerini kullanır. Modal yüzeyi ve arka örtüsü yüksek şeffaflığa sahip saman sarısıdır; bulanıklık metnin okunabilirliğini korur. Modal odak hapsi, Escape ile kapanma ve odağı geri verme davranışı ortak UI bileşeninde bulunur.
+`globals.css` temel yerleşimi, `access.css` hesap ekranlarını, en son yüklenen `theme.css` sıcak kırık beyaz ve açık kum zeminini, yarı saydam cam yüzeyleri ve indigo/pembe vurguları tanımlar. Kartlar ve alanlar aynı renk değişkenlerini kullanır. Modal yüzeyi sıcak kırık beyaz ve yarı saydamdır; bulanıklık metnin okunabilirliğini korur. Modal odak hapsi, Escape ile kapanma ve odağı geri verme davranışı ortak UI bileşeninde bulunur.
 
 SVG şema internetsiz kullanılabilir. MapLibre katmanı CARTO/OpenStreetMap döşemelerine bağlanır. Yol geometrisi yoksa çizgiler yalnız durak bağlantısıdır; optimizasyon veya gerçek yol hesabı anlamına gelmez. DM Sans fontu yereldir ve lisansı `public/fonts/OFL.txt` altındadır.
 

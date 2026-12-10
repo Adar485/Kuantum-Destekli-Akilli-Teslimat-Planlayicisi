@@ -41,7 +41,7 @@ PDF'deki 16 çekirdek tablo: users, depots, vehicles, vehicle_states, orders, pl
 ## Tutarlılık kuralları
 
 - İşletmeye bağlı kayıtlarda org_id bulunur. Çapraz ilişkilerde (org_id, id) bileşik yabancı anahtarlar farklı işletmelerin plan, araç ve siparişlerinin birleştirilmesini engeller.
-- Kullanıcı adı küçük harftir ve benzersizdir. E-posta küçük harf olarak tutulur; üye rolü memberships üzerinden okunur.
+- Kullanıcı adı küçük harftir ve benzersizdir. E-posta küçük harf olarak tutulur; üye rolü memberships üzerinden okunur. users.role ve memberships.role yalnız ADMIN/DRIVER kabul eder. Ayrı yayımlama izin sütunu yoktur.
 - Araç sürücüsü aynı işletmenin DRIVER üyeliğine bağlıdır; araç başına tek sürücü ve sürücü başına tek araç vardır.
 - Aynı işletme ve gün için tek PUBLISHED plan bulunur. Eski sürümler korunur.
 - Rota anahtarı (plan_version_id, vehicle_id, wave_no), durak anahtarı (route_id, sequence) ile tekildir.
@@ -56,7 +56,7 @@ PDF'deki 16 çekirdek tablo: users, depots, vehicles, vehicle_states, orders, pl
 
 ## Migration akışı
 
-`0001_extensions` PostGIS'i denetler. `0002_schema` 26 uygulama tablosunu ve indeksleri oluşturur. `0003_integrity_guards` tarihçe, araştırma girdisi ve sürücü rolü tetikleyicilerini kurar.
+`0001_extensions` PostGIS'i denetler. `0002_schema` 26 uygulama tablosunu ve indeksleri oluşturur. `0003_integrity_guards` tarihçe, araştırma girdisi ve sürücü rolü tetikleyicilerini kurar. `0004_two_roles` planlama/araştırma rollerini ADMIN ile birleştirir, değişen oturumları iptal eder ve publish_permission sütununu kaldırır. Tabloların sayısı 26 olarak kalır.
 
 Startup migration işlemi advisory lock kullanır. Yeni şema eklenir; mevcut veriler her başlangıçta silinmez. Başlangıçta veritabanı oluşturmak veya bir PostGIS Windows kurulumunu otomatik yapmak uygulamanın görevi değildir.
 

@@ -1,22 +1,24 @@
-/* Shared palette: warm linen, muted turquoise and dark teal. */
+/* Warm off-white and pale sand, translucent glass, indigo and pink accents. */
 :root {
-  --green: #117c69;
-  --green-dark: #0b6254;
-  --green-soft: #dcece1;
-  --ink: #193a32;
-  --muted: #536b60;
-  --border: #cbd9cc;
-  --surface: #edf1e5;
-  --surface-raised: #f0ead7;
-  --surface-glass: #edf1e5e0;
-  --field-surface: #e5ece0;
-  --bg: #e6eee5;
+  --green: #4f46e5;
+  --green-dark: #4338ca;
+  --green-soft: #e0e7ffb3;
+  --purple: #8b5cf6;
+  --accent-pink: #ec4899;
+  --ink: #292745;
+  --muted: #66647f;
+  --border: rgba(255, 255, 255, 0.4);
+  --surface: rgba(247, 245, 240, 0.65);
+  --surface-raised: rgba(247, 245, 240, 0.8);
+  --surface-glass: rgba(247, 245, 240, 0.65);
+  --field-surface: rgba(247, 245, 240, 0.7);
+  --bg: #f7f5f0;
   --page-background:
-    radial-gradient(ellipse at 0% 0%, #e8ce8573 0%, transparent 58%),
-    radial-gradient(ellipse at 100% 8%, #78cbbd80 0%, transparent 62%),
-    linear-gradient(145deg, #eae8d7, #dfece3);
-  --popup-surface: #f4e3a963;
-  --popup-scrim: #dec36c26;
+    radial-gradient(ellipse at 8% 12%, rgba(234, 229, 220, 0.6), transparent 58%),
+    radial-gradient(ellipse at 88% 76%, rgba(247, 245, 240, 0.75), transparent 60%),
+    linear-gradient(145deg, #f7f5f0 0%, #eae5dc 48%, #f7f5f0 100%);
+  --popup-surface: rgba(247, 245, 240, 0.65);
+  --popup-scrim: rgba(77, 68, 55, 0.15);
 }
 html {
   background-color: var(--bg);
@@ -28,10 +30,11 @@ body {
   background-attachment: fixed;
 }
 .sidebar {
-  background: linear-gradient(165deg, #e7ead8, #dcebe0);
+  background: rgba(247, 245, 240, 0.4);
+  backdrop-filter: blur(22px);
 }
 .topbar {
-  background: #e5eddfb8;
+  background: rgba(247, 245, 240, 0.45);
   backdrop-filter: blur(16px);
 }
 .card,
@@ -43,29 +46,125 @@ body {
   border-color: var(--border);
 }
 .card {
-  box-shadow: 0 4px 24px #264c3605;
+  box-shadow: 0 8px 32px #3730a30a;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
 }
 input:not([type='checkbox']):not([type='radio']):not([type='range']),
 select,
 textarea {
   background-color: var(--field-surface);
-  border-color: #bbcebe;
+  border-color: #c8c7e0;
   color: var(--ink);
 }
 input::placeholder,
 textarea::placeholder {
-  color: #718478;
+  color: #8985a1;
 }
 .auth-main {
   background: transparent;
   padding-top: 38px;
 }
+.auth-login {
+  max-width: 500px;
+  padding: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 24px;
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    0 16px 60px #3730a30b,
+    inset 0 1px 0 #ffffff80;
+}
+.auth-login > h1 {
+  color: var(--ink);
+}
+.auth-login > p {
+  color: var(--muted);
+}
+.auth-login .auth-form-eyebrow {
+  color: #75709b;
+}
+.nav-item.active,
+.tab.active {
+  color: var(--green);
+}
+.nav-item.active .nav-count,
+.nav-item:hover,
+.workspace:hover {
+  background: #e0e7ff80;
+}
+.workspace-avatar,
+.sidebar-tip,
+.nav-count {
+  background: #ede9fe80;
+  border-color: #ffffff66;
+  color: #6e658e;
+}
+.button-secondary,
+.button-ghost {
+  color: #625b7a;
+  border-color: #ffffff66;
+}
+.button-secondary:hover:not(:disabled),
+.button-ghost:hover:not(:disabled) {
+  background: #ede9fea6;
+  border-color: #c7d2fe;
+}
+.brand-mark {
+  background: linear-gradient(140deg, #4f46e5, #8b5cf6);
+  box-shadow: 0 4px 16px #4f46e51a;
+}
+.brand-sub,
+.nav-caption {
+  color: #79728f;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline-color: #4f46e566;
+}
+::selection {
+  background: #c7d2fe;
+  color: #312e81;
+}
 .auth-story {
-  background: #123e35;
+  background: linear-gradient(160deg, #f7f5f033, #eae5dc33 55%, #f7f5f01a);
+  border-right: 1px solid rgba(255, 255, 255, 0.4);
+  color: var(--ink);
+  backdrop-filter: blur(20px);
+}
+.auth-story::after {
+  background:
+    radial-gradient(ellipse at 48% 57%, #eae5dc40, transparent 65%),
+    radial-gradient(ellipse at 90% 85%, #f7f5f04d, transparent 60%);
+}
+.quantum-visual-glow {
+  background:
+    radial-gradient(ellipse at 35% 35%, #f7f5f066, transparent 63%),
+    radial-gradient(ellipse at 62% 56%, #eae5dc55, transparent 64%);
+}
+.auth-brand,
+.auth-story h2 {
+  color: #302c56;
+}
+.auth-brand svg {
+  color: var(--green);
+}
+.auth-brand small,
+.auth-eyebrow {
+  color: #63618b;
+}
+.auth-story-copy > p {
+  color: #66647f;
 }
 .auth-form-eyebrow {
   display: block;
-  color: #4b7464;
+  color: #75709b;
   font-size: 9px;
   font-weight: 650;
   letter-spacing: 1.8px;
@@ -88,7 +187,7 @@ textarea::placeholder {
 .auth-form select {
   width: 100%;
   min-height: 49px;
-  border: 1px solid #b9cdbd;
+  border: 1px solid #d2cfeb;
   border-radius: 10px;
   padding: 12px 14px;
   font-size: 14px;
@@ -116,11 +215,11 @@ textarea::placeholder {
   position: absolute;
   top: 4px;
   right: 4px;
-  color: #567566;
+  color: #77709a;
   border-radius: 7px;
 }
 .password-input button:hover {
-  background: #a9cdbb40;
+  background: #c7d2fe66;
 }
 .password-field small {
   color: var(--muted);
@@ -135,7 +234,7 @@ textarea::placeholder {
 .auth-form-links a,
 .auth-switch a,
 .auth-back {
-  color: #0d6c5a;
+  color: #4f46e5;
   font-size: 12px;
   font-weight: 600;
 }
@@ -165,13 +264,13 @@ textarea::placeholder {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  background: #d6e7d57a;
-  border: 1px solid #c4d8c2;
+  background: #e0e7ff80;
+  border: 1px solid #c7d2fe99;
   border-radius: 9px;
   padding: 12px;
   font-size: 11px;
   line-height: 1.8;
-  color: #476c51;
+  color: #57517f;
   margin-top: -6px;
 }
 .auth-role-description svg {
@@ -185,9 +284,9 @@ textarea::placeholder {
 .auth-result {
   margin-top: 28px;
   padding: 24px;
-  border: 1px solid #bfd3bf;
+  border: 1px solid #c7d2fe;
   border-radius: 14px;
-  background: #dce8d59c;
+  background: #ede9fe99;
 }
 .auth-result > svg {
   color: var(--green);
@@ -211,11 +310,11 @@ textarea::placeholder {
   gap: 10px;
   margin-top: 20px;
   padding: 13px;
-  border: 1px solid #b3cfb8;
+  border: 1px solid #c7d2fe;
   border-radius: 9px;
-  background: #d8e9d5;
+  background: #e0e7ffb3;
   font-size: 12px;
-  color: #245e40;
+  color: #4338ca;
 }
 .auth-login > .error-note {
   margin-top: 18px;
@@ -223,8 +322,8 @@ textarea::placeholder {
 .auth-main > footer {
   gap: 15px;
   flex-wrap: wrap;
-  color: #547365;
-  border-color: #c8d8c6;
+  color: #77718f;
+  border-color: #ffffff66;
 }
 .modal-backdrop {
   background: var(--popup-scrim);
@@ -232,22 +331,22 @@ textarea::placeholder {
 }
 .modal {
   background: var(--popup-surface);
-  backdrop-filter: blur(26px) saturate(115%);
   -webkit-backdrop-filter: blur(26px) saturate(115%);
-  border: 1px solid #e2cf8a80;
-  box-shadow: 0 24px 80px #41573824;
+  backdrop-filter: blur(26px) saturate(115%);
+  border: 1px solid #ffffff66;
+  box-shadow: 0 24px 80px #3730a31f;
 }
 .modal-header,
 .modal-footer {
-  background: #f4e3a947;
-  border-color: #d7c88b61;
+  background: #ffffff47;
+  border-color: #ffffff66;
   backdrop-filter: blur(18px);
 }
 .modal .field input:not([type='checkbox']):not([type='radio']):not([type='range']),
 .modal .field select,
 .modal .field textarea {
-  background: #f4e8bc61;
-  border-color: #bfb68280;
+  background: #ffffffa6;
+  border-color: #c7c5e099;
 }
 .notifications-popover,
 .toast,
@@ -257,9 +356,13 @@ textarea::placeholder {
   backdrop-filter: blur(24px);
 }
 .modal .error-note {
-  background: #eedbc8d6;
+  background: #ffe4e6d6;
 }
 @media (max-width: 760px) {
+  .auth-login {
+    padding: 24px 20px;
+    border-radius: 20px;
+  }
   .auth-main {
     padding: 34px 23px 22px;
   }

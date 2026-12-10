@@ -35,7 +35,7 @@ test('public account screens have real forms and no prepared identities on deskt
 test('email login uses CSRF, preserves server identity and keeps credentials out of storage', async ({
   page,
 }) => {
-  const server = await mockApi(page, { role: 'planner' });
+  const server = await mockApi(page, { role: 'driver' });
   await signIn(page);
   const login = server.calls.find((c) => c.path === '/auth/login')!;
   expect(login.body).toEqual({ email: 'test@isletme.test', password: 'Testing-Password-2026' });
@@ -68,7 +68,8 @@ test('signup selects a requested role, checks confirmation and never grants an a
   await page.goto('/giris');
   await page.getByRole('link', { name: 'Kaydol', exact: true }).click();
   const role = page.getByLabel('Hesap rolü');
-  await expect(role.locator('option')).toHaveCount(5);
+  await expect(role.locator('option')).toHaveCount(3);
+  await expect(role.locator('option[value="planner"], option[value="researcher"]')).toHaveCount(0);
   await page.getByLabel('Ad soyad').fill('Yeni Kullanıcı');
   await page.getByLabel('E-posta adresi').fill('yeni@isletme.test');
   await role.selectOption('admin');
@@ -134,7 +135,7 @@ test('unavailable API cannot create a browser-local authenticated session', asyn
 });
 test('server expiry, renewal and logout use the authenticated session', async ({ page }) => {
   await page.clock.install();
-  const server = await mockApi(page, { role: 'planner' });
+  const server = await mockApi(page, { role: 'admin' });
   await signIn(page);
   await page.goto('/profil');
   await page.getByRole('button', { name: 'Oturumu yenile', exact: true }).click();

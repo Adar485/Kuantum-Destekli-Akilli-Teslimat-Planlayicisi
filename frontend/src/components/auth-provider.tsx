@@ -160,7 +160,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               orgId: entry.org_id,
               orgName: entry.org_name,
               vehicleId: entry.vehicle_id ?? undefined,
-              publishPermission: entry.publish_permission,
             }
           : entry,
       ),

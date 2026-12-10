@@ -32,7 +32,7 @@ router = APIRouter(tags=["Depot settings fleet"])
 
 @router.get("/depot", response_model=DepotOut, response_model_exclude_unset=True)
 def get_depot(p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    authorize(p, Role.ADMIN, Role.PLANNER, Role.DRIVER)
+    authorize(p, Role.ADMIN, Role.DRIVER)
     depot = db.scalar(select(Depot).where(Depot.org_id == p.org_id))
     if not depot:
         raise DomainError(404, "NOT_FOUND", "Önce depo bilgilerini kaydedin.")

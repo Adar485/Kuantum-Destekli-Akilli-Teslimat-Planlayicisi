@@ -10,9 +10,7 @@ class StringEnum(str, Enum):
 
 class Role(StringEnum):
     ADMIN = "ADMIN"
-    PLANNER = "PLANNER"
     DRIVER = "DRIVER"
-    RESEARCHER = "RESEARCHER"
 
 
 class OrderStatus(StringEnum):

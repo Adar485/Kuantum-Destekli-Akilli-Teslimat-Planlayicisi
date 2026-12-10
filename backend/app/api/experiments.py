@@ -8,7 +8,7 @@ from app.auth.dependencies import Principal, get_principal, research, planning
 from app.database.session import get_db
 from app.database.models import Dataset, Experiment, OptimizationRun, RunEvent, SystemSettings
 from app.database.base import uid
-from app.domain.enums import Role, RunKind, RunStatus, SolverMode, OrderStatus
+from app.domain.enums import RunKind, RunStatus, SolverMode, OrderStatus
 from app.domain.errors import DomainError
 from app.schemas.requests import DatasetCreate, ExperimentCreate, CanonicalOrder, CanonicalVehicle, DepotInput
 from app.services import runs, idempotency
@@ -320,8 +320,6 @@ def experiments(
 ):
     research(p)
     conditions = [Experiment.org_id == p.org_id]
-    if p.role == Role.RESEARCHER and not p.membership.publish_permission:
-        conditions.append(Experiment.dataset_id.is_not(None))
     return paginate(db, Experiment, conditions, lambda r: experiment_out(db, r, False), page, page_size, sort)
 
 
@@ -329,6 +327,4 @@ def experiments(
 def experiment(identity: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     research(p)
     row = scoped(db, Experiment, identity, p.org_id)
-    if p.role == Role.RESEARCHER and not row.dataset_id and not p.membership.publish_permission:
-        raise DomainError(403, "FORBIDDEN", "Deneye erişiminiz yok.")
     return experiment_out(db, row)

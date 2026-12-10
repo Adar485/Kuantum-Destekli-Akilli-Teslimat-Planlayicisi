@@ -1,6 +1,7 @@
 'use client';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
@@ -10,12 +11,10 @@ import {
   Check,
   Eye,
   EyeOff,
-  FlaskConical,
   LogOut,
   Mail,
   ShieldCheck,
   Truck,
-  Workflow,
 } from 'lucide-react';
 import { authRequest } from '@/lib/api';
 import {
@@ -30,7 +29,11 @@ import {
 import { initials } from '@/lib/format';
 import { useAuth } from './auth-provider';
 import { Button, ErrorNote, Field, Tag, PageHeading } from './ui';
-const icons = { admin: Building2, planner: Workflow, driver: Truck, researcher: FlaskConical };
+const icons = { admin: Building2, driver: Truck };
+const QuantumScene = dynamic(() => import('./quantum-scene'), {
+  ssr: false,
+  loading: () => <div className="quantum-visual quantum-visual-loading" aria-hidden="true" />,
+});
 function AuthLayout({
   title,
   description,
@@ -56,20 +59,7 @@ function AuthLayout({
             <br />
             arkasında iyi bir plan.
           </h2>
-          <p>Siparişlerden sahaya, ekibinizin her üyesini doğru bilgiyle buluşturun.</p>
-          <div className="auth-orbit" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <Atom size={72} />
-            <i />
-            <i />
-            <i />
-          </div>
-        </div>
-        <div className="auth-story-footer">
-          <ShieldCheck size={16} />
-          İşletmenize özel çalışma alanı
+          <QuantumScene />
         </div>
       </aside>
       <main className="auth-main">
@@ -495,11 +485,7 @@ export function ProfilePage() {
             </div>
             <div>
               <dt>Canlı plan yayımlama</dt>
-              <dd>
-                {user.role === 'admin' || user.role === 'planner' || user.publishPermission
-                  ? 'Yetkili'
-                  : 'Yetki verilmedi'}
-              </dd>
+              <dd>{user.role === 'admin' ? 'Yetkili' : 'Yetki verilmedi'}</dd>
             </div>
             {user.vehicleId && (
               <div>

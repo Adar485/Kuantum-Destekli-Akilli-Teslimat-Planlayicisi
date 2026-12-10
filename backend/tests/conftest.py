@@ -63,7 +63,7 @@ def account(database):
         db.flush()
         db.add(
             Membership(
-                org_id=org.id, user_id=user.id, role=Role.ADMIN, status="active", publish_permission=True
+                org_id=org.id, user_id=user.id, role=Role.ADMIN, status="active"
             )
         )
         db.add(SystemSettings(org_id=org.id, osrm_enabled=False))

@@ -1,5 +1,20 @@
 # Doğrulama kaydı
 
+## 10 Aralık 2026 — iki rollü güncelleme
+
+- Python 3.10 ile gerçek PostgreSQL/PostGIS üzerinde 37 backend testi geçti.
+- 17 frontend birim testi geçti. TypeScript, ESLint, Ruff ve Next.js üretim derlemesi başarılı.
+- Son Playwright koşusunda 12 tarayıcı senaryosu 48,4 saniyede geçti ve süreç exit 0 ile tamamlandı. Yönetici operasyon ekranları, sürücü kısıtları, iki seçenekli kayıt, hesap akışları ve mevcut sıcak cam tema doğrulandı.
+- Varsayılan Windows webServer kapanışında bekleme görüldüğünden, son tarayıcı koşusu mevcut 3100 test sunucusunu kullanan work/two-role.playwright.config.ts üzerinden çalıştırıldı. Önceki bekleyen test başlatıcısı ayrıca durduruldu.
+- Yeni test veritabanında PostGIS sonrası 0001 → 0004 kurulum zinciri tamamlandı; Alembic/ORM şema farkı sıfır.
+- Eski PLANNER/RESEARCHER kayıtlarıyla downgrade → upgrade veri dönüşümü test edildi. Kimlikler, parola özetleri, etkinlik ve davet durumları korundu. Değişen kullanıcıların oturumları iptal edildi, sürücü oturumu korundu; dönüşüm audit kayıtları oluştu.
+- quantum_delivey veritabanına 0004_two_roles uygulandı. Mevcut iki hesabın kimlikleri, parola özetleri, etkinlik/doğrulama durumları ile üyelik durumları karşılaştırılarak korunduğu doğrulandı. Sipariş, araç, plan, rota ve durak kayıt sayıları değişmedi.
+- Güncel model 26 uygulama tablosu ve 63 belgelenmiş HTTP işlemi içeriyor. Rol değerleri yalnız ADMIN/DRIVER; bağımsız yayımlama izin alanı kaldırıldı.
+- SMTP teslimi ve gerçek IBM cihaz çalıştırması bu rol güncellemesinde yapılmadı. Testler için kullanılan 55432 PostgreSQL süreci kapatıldı; kullanıcı veritabanının 5432 servisine müdahale edilmedi.
+
+## Önceki doğrulamalar
+
+
 Tarih: 29 Kasım 2026. İşlemler masaüstündeki proje klasöründe yapıldı. Kullanıcının 5432 portundaki gerçek veritabanı yerine, proje work klasöründe 55432 portunda çalışan ayrı PostgreSQL 18 / PostGIS 3.7 test kümesi kullanıldı.
 
 ## Geçen kontroller

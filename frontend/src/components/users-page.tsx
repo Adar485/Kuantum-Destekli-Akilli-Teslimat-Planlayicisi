@@ -9,7 +9,7 @@ import { Button, Empty, ErrorNote, Field, IconButton, Modal, PageHeading, Tag } 
 function UserForm({ user, onClose }: { user?: AppUser; onClose: () => void }) {
   const auth = useAuth(),
     { data, toast } = useApp();
-  const [role, setRole] = useState<Role>(user?.role ?? 'planner'),
+  const [role, setRole] = useState<Role>(user?.role ?? 'driver'),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -28,10 +28,6 @@ function UserForm({ user, onClose }: { user?: AppUser; onClose: () => void }) {
           orgId: auth.user!.orgId,
           orgName: auth.user!.orgName,
           vehicleId: role === 'driver' ? String(f.get('vehicleId') ?? '') : undefined,
-          publishPermission:
-            role === 'admin' ||
-            role === 'planner' ||
-            (role === 'researcher' && f.get('publishPermission') === 'on'),
         },
         data.vehicles.map((v) => v.id),
       );
@@ -101,19 +97,6 @@ function UserForm({ user, onClose }: { user?: AppUser; onClose: () => void }) {
                 </select>
               </Field>
             </div>
-          )}
-          {role === 'researcher' && (
-            <label className="checkbox-label span-2">
-              <input
-                type="checkbox"
-                name="publishPermission"
-                defaultChecked={user?.publishPermission ?? false}
-              />
-              <span>
-                Canlı planları inceleme ve yayımlama ek yetkisini ver
-                <small>Bu izin operasyon verisine erişimi de açar.</small>
-              </span>
-            </label>
           )}
           <p className="form-hint span-2">
             Hesap daveti, işletme üyeliği ve erişim yetkileri sunucuda doğrulanır.
@@ -208,7 +191,7 @@ export function UsersPage() {
                   <th>Kullanıcı</th>
                   <th>Rol</th>
                   <th>Durum</th>
-                  <th>Ek erişim</th>
+                  <th>Erişim kapsamı</th>
                   <th />
                 </tr>
               </thead>
@@ -249,11 +232,7 @@ export function UsersPage() {
                     <td>
                       {u.role === 'driver'
                         ? 'Atanmış araç: ' + u.vehicleId
-                        : u.role === 'researcher'
-                          ? u.publishPermission
-                            ? 'Canlı plan yayımlama'
-                            : 'Yalnız anonim deneyler'
-                          : 'Rolün standart yetkileri'}
+                        : 'İşletme, planlama ve deney yönetimi'}
                     </td>
                     <td>
                       <IconButton

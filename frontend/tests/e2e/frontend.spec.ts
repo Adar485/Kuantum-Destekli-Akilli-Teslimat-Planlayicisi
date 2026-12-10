@@ -50,7 +50,7 @@ test('empty server state never loads sample vehicles, customers or plans', async
   await page.goto('/filo');
   await expect(page.getByText('34 QD 101', { exact: true })).toHaveCount(0);
 });
-test('order form uses a translucent straw modal and persists through the API', async ({ page }) => {
+test('order form keeps the translucent warm glass theme and persists through the API', async ({ page }) => {
   const server = await mockApi(page);
   await signIn(page);
   await page.goto('/siparisler');
@@ -58,7 +58,7 @@ test('order form uses a translucent straw modal and persists through the API', a
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   const background = await dialog.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(background).toContain('244, 227, 169');
+  expect(background).toBe('rgba(247, 245, 240, 0.65)');
   await page.screenshot({
     animations: 'disabled',
     path: 'work/frontend-qa/straw-modal.png',

@@ -3,20 +3,49 @@
 import argparse
 from getpass import getpass
 from pydantic import TypeAdapter, EmailStr
-from sqlalchemy import select
+from sqlalchemy import select, update
 from app.config import get_settings
 from app.database.bootstrap import migrate
 from app.database.session import Database, make_engine
-from app.database.models import User, Organization, Membership, SystemSettings
+from app.database.models import User, Organization, Membership, SystemSettings, ActionToken
+from app.database.base import utcnow
 from app.auth.security import password_hash
 from app.domain.enums import Role
+from app.services.auth import revoke_sessions
+
+
+def reset_password(settings):
+    email = str(TypeAdapter(EmailStr).validate_python(input("Hesap e-posta: ").strip())).lower()
+    password = getpass("Yeni şifre (12-128 karakter): ")
+    if not 12 <= len(password) <= 128 or password != getpass("Yeni şifre tekrar: "):
+        raise SystemExit("Şifreler eşleşmiyor veya uzunluk geçersiz.")
+    database = Database(make_engine(settings.database_url.get_secret_value()))
+    try:
+        with database.transaction() as db:
+            user = db.scalar(select(User).where(User.email == email).with_for_update())
+            if not user:
+                raise SystemExit("Bu e-posta adresiyle kayıtlı hesap bulunamadı.")
+            user.password_hash = password_hash(password)
+            revoke_sessions(db, user.id)
+            db.execute(
+                update(ActionToken)
+                .where(ActionToken.user_id == user.id, ActionToken.used_at.is_(None))
+                .values(used_at=utcnow())
+            )
+        print("Şifre yenilendi. Eski oturumlar ve doğrulama/sıfırlama bağlantıları geçersizleştirildi.")
+        print("Hesabın etkinlik durumu ve yetkileri değiştirilmedi.")
+    finally:
+        database.engine.dispose()
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["migrate", "init-admin"])
+    parser.add_argument("command", choices=["migrate", "init-admin", "reset-password"])
     args = parser.parse_args()
     settings = get_settings()
+    if args.command == "reset-password":
+        reset_password(settings)
+        return
     migrate(settings)
     if args.command == "migrate":
         return
@@ -52,7 +81,7 @@ def main():
             db.flush()
             db.add(
                 Membership(
-                    org_id=org.id, user_id=user.id, role=Role.ADMIN, status="active", publish_permission=True
+                    org_id=org.id, user_id=user.id, role=Role.ADMIN, status="active"
                 )
             )
             db.add(SystemSettings(org_id=org.id))

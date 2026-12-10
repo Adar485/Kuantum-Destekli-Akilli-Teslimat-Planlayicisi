@@ -403,14 +403,6 @@ def frontend_state(db, principal, day=None):
             )
             if current:
                 current_route_ids.add(current.id)
-    anonymous = principal.role == Role.RESEARCHER and not principal.membership.publish_permission
-    if anonymous:
-        orders = []
-        vehicles = []
-        plan = None
-        draft = None
-        events = []
-        runs = [r for r in runs if r.dataset_id]
     return {
         "schemaVersion": 1,
         "revision": org.revision,
@@ -460,10 +452,10 @@ def frontend_state(db, principal, day=None):
         ],
         "settings": {
             "organization": org.name,
-            "depotName": depot.name if depot and not anonymous else "",
-            "depotAddress": depot.address_text if depot and not anonymous else "",
-            "depotLat": float(depot.lat) if depot and not anonymous else 0,
-            "depotLng": float(depot.lng) if depot and not anonymous else 0,
+            "depotName": depot.name if depot else "",
+            "depotAddress": depot.address_text if depot else "",
+            "depotLat": float(depot.lat) if depot else 0,
+            "depotLng": float(depot.lng) if depot else 0,
             "defaultBudget": settings.default_change_budget if settings else 2,
             "defaultMode": settings.default_mode if settings else "classical",
             "notifications": settings.notifications if settings else True,

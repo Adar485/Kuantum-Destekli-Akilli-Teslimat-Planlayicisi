@@ -36,7 +36,6 @@ def user_front(db, user, member):
         "status": member.status,
         "orgId": member.org_id,
         "orgName": org.name,
-        "publishPermission": member.publish_permission,
     }
     if vehicle:
         result["vehicleId"] = vehicle.id
@@ -56,7 +55,6 @@ def user_canonical(db, user, member):
         "org_id": member.org_id,
         "org_name": db.get(Organization, member.org_id).name,
         "status": member.status,
-        "publish_permission": member.publish_permission,
         "vehicle_id": db.scalar(
             select(Vehicle.id).where(Vehicle.org_id == member.org_id, Vehicle.driver_user_id == user.id)
         ),

@@ -8,8 +8,13 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
+// Keep local frontend/API requests on the same site so Strict cookies are sent.
+const localApiHost =
+  typeof window !== 'undefined' && window.location.hostname === 'localhost'
+    ? 'localhost'
+    : '127.0.0.1';
 export const API_BASE = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:8000/api/v1'
+  process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || `http://${localApiHost}:8000/api/v1`
 ).replace(/\/$/, '');
 const BASE = API_BASE;
 let csrfToken: string | null = null;

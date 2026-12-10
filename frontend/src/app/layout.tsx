@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   referrer: 'no-referrer',
   robots: { index: false, follow: false },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#168b70' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#4f46e5' };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="tr" data-scroll-behavior="smooth">

@@ -292,11 +292,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     eventType: 'VEHICLE_DEPARTED' | 'VEHICLE_DELAYED',
     minutes?: number,
   ) {
-    auth.requirePermission(
-      eventType === 'VEHICLE_DELAYED' && auth.user?.role === 'planner'
-        ? 'plans:run'
-        : 'delivery:write',
-    );
+    auth.requirePermission('delivery:write');
     if (auth.user?.role === 'driver' && auth.user.vehicleId !== vehicleId)
       throw new Error('Yalnız size atanmış araç için bildirim yapabilirsiniz.');
     const s = ref.current;

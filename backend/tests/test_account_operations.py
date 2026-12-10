@@ -18,7 +18,7 @@ def test_operator_cli_creates_only_actual_admin(database,settings,monkeypatch):
 
 def test_disabled_canonical_user_can_be_activated(client):
     response=client.post("/api/users",json={"username":"inactive-user","full_name":"Inactive User","email":"inactive@example.org",
-        "password":"Inactive-password-123456","role":"PLANNER","is_active":False})
+        "password":"Inactive-password-123456","role":"DRIVER","is_active":False})
     assert response.status_code==201,response.text
     identity=response.json()["id"]
     response=client.patch("/api/users/"+identity,json={"is_active":True})
@@ -27,6 +27,8 @@ def test_disabled_canonical_user_can_be_activated(client):
     assert login.status_code==200,login.text
     client.headers["X-CSRF-Token"]=login.json()["csrfToken"]
     assert client.get("/api/users").status_code==403
+    for path in ["/api/orders", "/api/vehicles", "/api/runs", "/api/experiments", "/api/datasets"]:
+        assert client.get(path).status_code == 403, path
     assert client.post("/api/datasets",json={"name":"Disallowed","snapshot":{}}).status_code==403
 
 def test_mail_outbox_uses_reconstructed_link_without_real_smtp(client,database,settings,monkeypatch):

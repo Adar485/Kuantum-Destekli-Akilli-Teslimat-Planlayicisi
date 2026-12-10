@@ -163,7 +163,7 @@ def record(db, p, body, driver_scoped=False):
             .order_by(Event.created_at.desc())
         )
     elif kind in {"VEHICLE_DELAY", "VEHICLE_DEPARTED"}:
-        if p.role not in {Role.ADMIN, Role.PLANNER, Role.DRIVER}:
+        if p.role not in {Role.ADMIN, Role.DRIVER}:
             raise DomainError(403, "FORBIDDEN", "Araç bildirimi yetkiniz yok.")
         vehicle = own_vehicle(db, p, payload["vehicle_id"])
         plan, route = vehicle_route(db, p, vehicle.id)
@@ -181,8 +181,6 @@ def record(db, p, body, driver_scoped=False):
             if not 60 <= delay <= 14400:
                 raise DomainError(422, "VALIDATION_ERROR", "Gecikme 1–240 dakika arasında olmalı.")
         else:
-            if p.role == Role.PLANNER:
-                raise DomainError(403, "FORBIDDEN", "Yola çıkış sürücü tarafından bildirilir.")
             if db.scalar(
                 select(Event.id).where(
                     Event.org_id == p.org_id, Event.type == kind, Event.payload["route_id"].astext == route.id

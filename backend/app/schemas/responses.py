@@ -33,7 +33,6 @@ class UserOut(Output):
     org_id: str
     org_name: str
     status: Literal["active", "invited", "disabled"]
-    publish_permission: bool
     vehicle_id: str | None
 
 
@@ -41,11 +40,10 @@ class FrontUser(Output):
     id: str
     name: str
     email: str
-    role: Literal["admin", "planner", "driver", "researcher"]
+    role: Literal["admin", "driver"]
     status: Literal["active", "invited", "disabled"]
     orgId: str
     orgName: str
-    publishPermission: bool
     vehicleId: str | None = None
 
 

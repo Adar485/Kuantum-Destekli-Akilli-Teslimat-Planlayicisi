@@ -6,10 +6,8 @@ Hesaplar backend'de doğrulanır. Parolalar Argon2 özetiyle, oturumlar iptal ed
 
 | Rol | Erişim |
 |---|---|
-| ADMIN | İşletme, depo, filo, sipariş, plan, kullanıcı ve araştırma yönetimi |
-| PLANNER | Sipariş, filo okuma, başlangıç/yeniden planlama, iş takibi, yayımlama |
+| ADMIN | İşletme, kullanıcı, depo, filo, sipariş, başlangıç planı, yeniden planlama, yayımlama, veri kümesi ve kuantum/klasik deney yönetimi |
 | DRIVER | Yalnız atanmış araç, yayımlanmış rota ve teslimat/yola çıkış/gecikme bildirimi |
-| RESEARCHER | Veri kümeleri ve deneyler; canlı plan okuma/yayımlama ayrı publish_permission gerektirir |
 
 Rol ve işletme kapsamı her API isteğinde memberships üzerinden yeniden kontrol edilir. İstemcinin rol alanına veya JWT içindeki rol iddiasına tek başına güvenilmez. Sürücü araç ataması bileşik yabancı anahtar ve rol tetikleyicisiyle de denetlenir.
 
@@ -17,9 +15,9 @@ Son aktif yönetici kapatılamaz veya farklı role taşınamaz. Parola, rol veya
 
 ## Hesap açma
 
-İlk yönetici `python -m app.cli init-admin` ile işletme kurulumunda oluşturulur. Hazır hesap bulunmaz.
+İlk yönetici `py -3.10 -m app.cli init-admin` ile işletme kurulumunda oluşturulur. Hazır hesap bulunmaz.
 
-Kaydol formundaki dört rol seçeneği bir taleptir. Kayıt, pasif kullanıcı ve e-posta doğrulama bağlantısı üretir; işletme üyeliği veya yönetici yetkisi vermez. Yönetici kayıtlı e-posta adresini kendi işletmesine davet ederek rolünü belirler. Davet bağlantısı kabul edilince üyelik etkinleşir.
+Kaydol formundaki yönetici ve sürücü seçenekleri bir taleptir. Kayıt, pasif kullanıcı ve e-posta doğrulama bağlantısı üretir; işletme üyeliği veya yönetici yetkisi vermez. Yönetici kayıtlı e-posta adresini kendi işletmesine davet ederek rolünü belirler. Davet bağlantısı kabul edilince üyelik etkinleşir.
 
 ## Sayfalar
 
@@ -51,3 +49,15 @@ JWT HS256 imzası, iss/aud/iat/exp/sub/jti alanları, token özeti, kullanıcı 
 Kanonik POST /auth/login username/password biçimini de kabul eder ve UserOut döndürür. Frontend email/password biçiminde SessionOut alır. Kullanıcı listesi sayfalıdır; frontend tüm sayfaları alıp kanonik alanları kendi kullanıcı modeline dönüştürür.
 
 Güncel istek/yanıt şemaları [OpenAPI](openapi.json) ve [API listesi](API.md) içindedir.
+
+## İki role geçiş
+
+`0004_two_roles` migration'ı mevcut PLANNER ve RESEARCHER kullanıcı/üyelik rollerini ADMIN yapar. Kullanıcı kimlikleri, parola özetleri, onay/etkinlik durumları, işletmeler, siparişler ve plan geçmişi korunur. Pasif hesaplar bu işlemle etkinleşmez; davet bekleyen hesaplar onay beklemeye devam eder.
+
+Yetkisi değişen kullanıcıların mevcut oturumları iptal edilir; tekrar giriş gerekir. Rolü dönüşmeyen sürücü hesaplarının oturumları ve araç atamaları korunur. Dönüşen üyelikler için ROLES_CONSOLIDATED audit kaydı üretilir.
+
+Yayımlama artık yalnız ADMIN rolünün yetkisidir. Bağımsız publish_permission/publishPermission alanları veritabanından ve API sözleşmelerinden kaldırılmıştır. Kayıt, davet, kullanıcı düzenleme ve sorgu filtreleri yalnız ADMIN/DRIVER rollerini kabul eder; eski rol değerleri ve kaldırılan alanlar 422 döndürür.
+
+SSE iş takibi her yenilemede oturum ve ADMIN üyeliğini yeniden doğrular. Sürücüye rol dışı deney, kullanıcı yönetimi veya planlama erişimi verilmez. İşletmeler arası kapsam kontrolleri iki rol için de devam eder.
+
+Migration'ın downgrade işlemi önceki şema biçimini geri getirir; birleştirilmiş hesapların eski görev ayrımını otomatik olarak yeniden oluşturmaz.

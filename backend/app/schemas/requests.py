@@ -30,7 +30,7 @@ class Registration(Strict):
     name: str = Field(min_length=2, max_length=100)
     email: EmailStr
     password: str = Field(min_length=12, max_length=128)
-    requested_role: Literal["admin", "planner", "driver", "researcher"]
+    requested_role: Literal["admin", "driver"]
 
 
 class EmailRequest(Strict):
@@ -62,12 +62,11 @@ class UserPatch(Strict):
     full_name: str | None = Field(default=None, min_length=2, max_length=100)
     name: str | None = Field(default=None, min_length=2, max_length=100)
     email: EmailStr | None = None
-    role: Role | Literal["admin", "planner", "driver", "researcher"] | None = None
+    role: Role | Literal["admin", "driver"] | None = None
     is_active: bool | None = None
     password: str | None = Field(default=None, min_length=12, max_length=128)
     status: Literal["active", "invited", "disabled"] | None = None
     vehicleId: str | None = None
-    publishPermission: bool | None = None
     id: str | None = None
     orgId: str | None = None
     orgName: str | None = None
@@ -76,10 +75,9 @@ class UserPatch(Strict):
 class UserInvitation(Strict):
     name: str = Field(min_length=2, max_length=100)
     email: EmailStr
-    role: Literal["admin", "planner", "driver", "researcher"]
+    role: Literal["admin", "driver"]
     status: Literal["active", "invited", "disabled"] = "invited"
     vehicleId: str | None = None
-    publishPermission: bool = False
     id: str | None = None
     orgId: str | None = None
     orgName: str | None = None

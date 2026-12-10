@@ -4,7 +4,7 @@
 
 QUANTUM; siparişleri, araç kapasitesini, teslimat zaman aralıklarını ve gün içindeki değişiklikleri tek çalışma alanında yöneten bir web uygulamasıdır. Bir işletmenin günlük araç–sipariş–rota planını oluşturur; yeni sipariş, iptal veya gecikme geldiğinde mevcut taahhütleri ve fiziksel paket konumunu koruyarak yeniden planlama yapar.
 
-Başlangıç planı **PyVRP** ile hazırlanır. Yeniden planlamada uygulanabilir rota yamaları üretilir; hangi yamaların birlikte seçileceği **QUBO** olarak modellenir ve **QAOA / warm-start QAOA**, tam sayım, tavlama veya rastgele örnekleme ile çözülür. Sonuçlar bağımsız doğrulamadan geçer ve yönetici/planlamacı yayımlayana kadar taslak olarak kalır.
+Başlangıç planı **PyVRP** ile hazırlanır. Yeniden planlamada uygulanabilir rota yamaları üretilir; hangi yamaların birlikte seçileceği **QUBO** olarak modellenir ve **QAOA / warm-start QAOA**, tam sayım, tavlama veya rastgele örnekleme ile çözülür. Sonuçlar bağımsız doğrulamadan geçer ve yönetici yayımlayana kadar taslak olarak kalır.
 
 ## Proje yapısı
 
@@ -28,6 +28,14 @@ Otomatik oluşturulan hesap veya operasyon verisi bulunmaz. İlk işletme yönet
 
 
 ## Kurulum ve çalıştırma
+
+Kurulum tamamlandıktan sonra proje ana klasöründeki **`baslat.bat`** dosyasına
+çift tıklayabilirsiniz. Backend API (8000), optimizasyon işçisi ve frontend (3000)
+ayrı terminal pencerelerinde başlar. Python 3.10 kullanılır; sanal ortam gerekmez.
+PostgreSQL servisi çalışıyor olmalıdır, pgAdmin'in açık olması gerekmez.
+Servisler hazır olduğunda http://127.0.0.1:3000/giris adresini açın.
+Durdurmak için açılan her terminalde Ctrl+C kullanın. Dosyayı yeniden çalıştırmadan
+önce mevcut servisleri durdurun; başlatıcı mevcut süreçleri kapatmaz veya paket kurmaz.
 
 Gerekenler: **Python 3.10**, **PostgreSQL + aynı ana sürümle uyumlu PostGIS**, **Node.js 20.9+** ve npm. PostgreSQL/PostGIS veritabanını önceden oluşturun. Yerel kurulum Docker, Redis veya Celery gerektirmez.
 
@@ -78,6 +86,7 @@ E-posta doğrulama, davet ve şifre yenileme için `SMTP_*` ayarlarını dolduru
 |---|---|
 | Web arayüzü | Next.js 16, React 19, TypeScript, CSS |
 | Formlar ve harita | Zod, MapLibre GL JS, Papa Parse, Lucide |
+| Giriş ekranındaki 3B görsel | React Three Fiber 9, Three.js, OrbitControls; sürükleyerek döndürme, tıklama etkileşimi ve azaltılmış hareket desteği |
 | API ve sözleşmeler | FastAPI, Pydantic, OpenAPI |
 | Kalıcı veri | PostgreSQL, PostGIS, SQLAlchemy 2, GeoAlchemy 2 |
 | Şema sürümleri | Alembic; başlangıçta advisory lock altında migration |
@@ -94,7 +103,7 @@ Backend'in yeniden kurulabilir sürümleri `backend/requirements.txt` içinde sa
 
 ```mermaid
 flowchart TD
-  U["Yönetici · Planlamacı · Sürücü · Araştırmacı"] --> F["Next.js frontend"]
+  U["Yönetici · Sürücü"] --> F["Next.js frontend"]
   F --> A["FastAPI · oturum · roller · API sözleşmesi"]
   A --> DB["PostgreSQL / PostGIS"]
   DB --> W["Ayrı Python işçisi"]
@@ -108,7 +117,7 @@ flowchart TD
   DB --> E["E-posta işçisi → SMTP"]
 ```
 
-Dört rol bulunur: işletme yöneticisi, planlama sorumlusu, sürücü ve araştırmacı. Sürücü kendi aracının rotasını görür. Araştırma çalıştırmaları canlı plan oluşturmaz; canlı planı inceleme/yayımlama izni ayrıca verilir. [Rol ve hesap akışları](docs/ROLES_AND_AUTH.md).
+İki rol bulunur: **yönetici (ADMIN)** ve **sürücü (DRIVER)**. Yönetici sipariş, filo, başlangıç/yeniden planlama, yayımlama, veri kümesi, kuantum deneyi ve kullanıcı yönetiminin tamamını yürütür. Sürücü yalnız kendi aracının rotasını görür ve teslimat/yola çıkış/gecikme bildirir. Deney çalıştırmaları canlı plan oluşturmaz veya yayımlanmaz. [Rol ve hesap akışları](docs/ROLES_AND_AUTH.md). Güncel kapsam ve geçiş ayrıntıları: [iki rollü proje mimarisi](docs/TWO_ROLE_ARCHITECTURE.md).
 
 ## Yeniliklerimiz ve araştırma hedefi
 
@@ -140,4 +149,4 @@ npm run build
 
 Yerel simülasyon sınırı **16 mantıksal kübit**tir. Büyük olay kümeleri daha küçük yerel problemlere ayrılmalıdır; sınırı aşan QUBO sessizce küçültülmez. OSRM bulunamazsa PostGIS mesafesine dayalı yaklaşık matris kullanılır ve kaynağı sonuçta belirtilir. IBM cihazı için ayrı paket, hesap ve açık sunucu etkinleştirmesi gerekir.
 
-Tasarım dayanağı: **Quantum_SmartDelivery_Planner_Proje_Dokumani.pdf**, sürüm 2.0, 142 sayfa. Mevcut Next.js frontend'i, dört rol ve e-posta/şifre talepleri sonraki kullanıcı kararlarına göre korunmuştur.
+Tasarım dayanağı: **Quantum_SmartDelivery_Planner_Proje_Dokumani.pdf**, sürüm 2.0, 142 sayfa. Mevcut Next.js frontend'i ve e-posta/şifre akışları korunmuştur. Son kullanıcı kararıyla roller ADMIN ve DRIVER olarak birleştirilmiştir; eski rapordaki rol ayrımları güncel uygulama için geçerli değildir.

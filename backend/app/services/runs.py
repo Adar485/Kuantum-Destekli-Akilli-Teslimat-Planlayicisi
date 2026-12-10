@@ -269,10 +269,7 @@ def create_run(db, p, body, frontend=False):
 
 def get_run(db, p, identity, experiment_only=False):
     run = scoped(db, OptimizationRun, identity, p.org_id)
-    if p.role == Role.RESEARCHER:
-        if not run.dataset_id and not p.membership.publish_permission:
-            raise DomainError(403, "FORBIDDEN", "Bu çalıştırmaya erişiminiz yok.")
-    elif p.role not in {Role.ADMIN, Role.PLANNER}:
+    if p.role != Role.ADMIN:
         raise DomainError(403, "FORBIDDEN", "Çalıştırmaya erişiminiz yok.")
     if experiment_only and not (run.dataset_id or run.experiment_id):
         raise DomainError(404, "NOT_FOUND", "Deney çalıştırması bulunamadı.")
@@ -280,6 +277,8 @@ def get_run(db, p, identity, experiment_only=False):
 
 
 def cancel(db, p, run):
+    if p.role != Role.ADMIN:
+        raise DomainError(403, "FORBIDDEN", "Çalıştırma iptal yetkiniz yok.")
     org_lock(db, p.org_id)
     db.refresh(run)
     if run.status not in {
@@ -290,8 +289,6 @@ def cancel(db, p, run):
         RunStatus.SOLVING,
     }:
         raise DomainError(409, "RUN_NOT_CANCELLABLE", "Bu aşamadaki iş iptal edilemez.")
-    if p.role == Role.RESEARCHER and not (run.dataset_id or run.experiment_id):
-        raise DomainError(403, "FORBIDDEN", "Canlı iş iptal yetkiniz yok.")
     run.status = RunStatus.CANCELLED
     run.finished_at = utcnow()
     db.add(

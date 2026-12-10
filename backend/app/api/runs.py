@@ -65,10 +65,8 @@ def list_runs(
     p: Principal = Depends(get_principal),
     db: Session = Depends(get_db),
 ):
-    authorize(p, Role.ADMIN, Role.PLANNER, Role.RESEARCHER)
+    authorize(p, Role.ADMIN)
     conditions = [OptimizationRun.org_id == p.org_id]
-    if p.role == Role.RESEARCHER and not p.membership.publish_permission:
-        conditions.append(OptimizationRun.dataset_id.is_not(None))
     if kind:
         conditions.append(OptimizationRun.kind == kind)
     if status:
@@ -275,11 +273,7 @@ def stream(
                         OptimizationRun.org_id == org_id, OptimizationRun.id == run_id
                     )
                 )
-                if (
-                    member.role == Role.RESEARCHER
-                    and not current.dataset_id
-                    and not member.publish_permission
-                ):
+                if member.role != Role.ADMIN or not current:
                     return
                 sequence = (
                     session.scalar(

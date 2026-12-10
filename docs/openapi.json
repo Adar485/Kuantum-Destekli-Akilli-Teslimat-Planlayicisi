@@ -9661,9 +9661,7 @@
             "type": "string",
             "enum": [
               "admin",
-              "planner",
-              "driver",
-              "researcher"
+              "driver"
             ],
             "title": "Role"
           },
@@ -9683,10 +9681,6 @@
           "orgName": {
             "type": "string",
             "title": "Orgname"
-          },
-          "publishPermission": {
-            "type": "boolean",
-            "title": "Publishpermission"
           },
           "vehicleId": {
             "anyOf": [
@@ -9708,8 +9702,7 @@
           "role",
           "status",
           "orgId",
-          "orgName",
-          "publishPermission"
+          "orgName"
         ],
         "title": "FrontUser"
       },
@@ -11378,9 +11371,7 @@
             "type": "string",
             "enum": [
               "admin",
-              "planner",
-              "driver",
-              "researcher"
+              "driver"
             ],
             "title": "Requested Role"
           }
@@ -11441,9 +11432,7 @@
         "type": "string",
         "enum": [
           "ADMIN",
-          "PLANNER",
-          "DRIVER",
-          "RESEARCHER"
+          "DRIVER"
         ],
         "title": "Role"
       },
@@ -12159,9 +12148,7 @@
             "type": "string",
             "enum": [
               "admin",
-              "planner",
-              "driver",
-              "researcher"
+              "driver"
             ],
             "title": "Role"
           },
@@ -12185,11 +12172,6 @@
               }
             ],
             "title": "Vehicleid"
-          },
-          "publishPermission": {
-            "type": "boolean",
-            "title": "Publishpermission",
-            "default": false
           },
           "id": {
             "anyOf": [
@@ -12300,10 +12282,6 @@
             ],
             "title": "Status"
           },
-          "publish_permission": {
-            "type": "boolean",
-            "title": "Publish Permission"
-          },
           "vehicle_id": {
             "anyOf": [
               {
@@ -12329,7 +12307,6 @@
           "org_id",
           "org_name",
           "status",
-          "publish_permission",
           "vehicle_id"
         ],
         "title": "UserOut"
@@ -12383,9 +12360,7 @@
                 "type": "string",
                 "enum": [
                   "admin",
-                  "planner",
-                  "driver",
-                  "researcher"
+                  "driver"
                 ]
               },
               {
@@ -12444,17 +12419,6 @@
               }
             ],
             "title": "Vehicleid"
-          },
-          "publishPermission": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Publishpermission"
           },
           "id": {
             "anyOf": [

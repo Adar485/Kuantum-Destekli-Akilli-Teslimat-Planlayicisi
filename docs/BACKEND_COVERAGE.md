@@ -10,7 +10,7 @@ Esas alınan belge: **Quantum_SmartDelivery_Planner_Proje_Dokumani.pdf**, sürü
 | PDF: Redis/Celery yerine DB kuyruğu | app/worker.py, SKIP LOCKED, heartbeat ve kayıp işçi denetimi |
 | PDF: mevcut veriyi koruyan kurulum | Advisory lock altında Alembic upgrade; otomatik veri silme yok |
 | Sonraki kullanıcı kararı: mevcut frontend korunsun | Next.js/React frontend ve /api/v1 uyumluluk uçları |
-| Sonraki kullanıcı kararı: e-posta/şifre ve dört rol | ADMIN, PLANNER, DRIVER, RESEARCHER; kayıt/davet/doğrulama |
+| Son kullanıcı kararı: e-posta/şifre ve iki rol | ADMIN tüm operasyon/planlama/araştırma yetkileri; DRIVER kendi araç ve teslimatları; kayıt/davet/doğrulama |
 | Kullanıcı kararı: hazır hesaplar kaldırılmış olsun | Uygulama seed verisi yok; ilk yönetici etkileşimli CLI ile |
 | PDF: en fazla 16 kübit, p=1..3 | İstek doğrulaması, QUBO üretimi ve kuantum kayıtlarında sınır |
 

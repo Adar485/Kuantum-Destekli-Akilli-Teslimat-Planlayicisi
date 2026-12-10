@@ -185,7 +185,6 @@ def test_driver_scope_seconds_and_idempotent_delivery(client, database, account)
                 user_id=user.id,
                 role=Role.DRIVER,
                 status="active",
-                publish_permission=False,
             )
         )
         db.flush()

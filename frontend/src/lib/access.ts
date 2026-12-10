@@ -1,18 +1,15 @@
 import { z } from 'zod';
 import type { AppState } from './types';
-export const roles = ['admin', 'planner', 'driver', 'researcher'] as const;
+export const roles = ['admin', 'driver'] as const;
 export type Role = (typeof roles)[number];
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'İşletme yöneticisi',
-  planner: 'Planlama sorumlusu',
   driver: 'Sürücü',
-  researcher: 'Araştırmacı',
 };
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
-  admin: 'İşletme, depo, filo, kullanıcılar ve operasyon politikaları.',
-  planner: 'Siparişler, günlük planlama, yeniden planlama ve yayımlama.',
+  admin:
+    'İşletme, kullanıcılar, siparişler, filo, rota planlama, yayımlama ve kuantum deneylerinin tamamı.',
   driver: 'Yalnız atanmış aracın rotası ve teslimat bildirimleri.',
-  researcher: 'Anonim deneyler ve karşılaştırmalar; ek yetki olmadan canlı plan yayımlayamaz.',
 };
 export const userSchema = z.object({
   id: z.string().min(1),
@@ -23,7 +20,6 @@ export const userSchema = z.object({
   orgId: z.string().min(1),
   orgName: z.string().min(1),
   vehicleId: z.string().optional(),
-  publishPermission: z.boolean(),
 });
 export type AppUser = z.infer<typeof userSchema>;
 export const sessionSchema = z.object({
@@ -51,20 +47,13 @@ const permissions: Record<Role, Permission[]> = {
     'users:manage',
     'settings:write',
   ],
-  planner: ['orders:write', 'plans:run', 'plans:publish'],
   driver: ['delivery:write'],
-  researcher: ['research:run'],
 };
 export function can(user: AppUser | null, permission: Permission) {
-  return (
-    !!user &&
-    user.status === 'active' &&
-    (permissions[user.role].includes(permission) ||
-      (permission === 'plans:publish' && user.role === 'researcher' && user.publishPermission))
-  );
+  return !!user && user.status === 'active' && permissions[user.role].includes(permission);
 }
 export function homeFor(user: AppUser) {
-  return user.role === 'driver' ? '/surucu' : user.role === 'researcher' ? '/deneyler' : '/';
+  return user.role === 'driver' ? '/surucu' : '/';
 }
 export function safeReturnTo(value: string | null, fallback = '/') {
   if (!value || !value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f]/.test(value))
@@ -87,10 +76,7 @@ export function canVisit(user: AppUser | null, path: string) {
       '/ayarlar',
       '/kullanicilar',
     ].includes(path);
-  if (user.role === 'planner')
-    return ['/', '/siparisler', '/filo', '/rotalar', '/yeniden-planlama', '/isler'].includes(path);
-  if (user.role === 'driver') return path === '/surucu';
-  return path === '/deneyler' || (user.publishPermission && ['/rotalar', '/isler'].includes(path));
+  return user.role === 'driver' && path === '/surucu';
 }
 export function validateUserChange(
   input: unknown,
@@ -139,7 +125,6 @@ export function validateUserChange(
   )
     throw new Error('Son aktif işletme yöneticisi kapatılamaz veya rolü değiştirilemez.');
   if (user.role !== 'driver') user.vehicleId = undefined;
-  if (user.role === 'driver') user.publishPermission = false;
   return user;
 }
 /** Presentation scope only. Resource authorization is also enforced by the backend. */
@@ -159,16 +144,5 @@ export function scopeState(state: AppState, user: AppUser): AppState {
       activity: state.activity.filter((a) => a.vehicleId === user.vehicleId),
     };
   }
-  if (user.role === 'researcher' && !user.publishPermission)
-    return {
-      ...state,
-      orders: [],
-      vehicles: [],
-      plan: { ...state.plan, routes: [] },
-      draft: null,
-      runs: state.runs.filter((r) => r.config.purpose === 'experiment'),
-      activity: [],
-      settings: { ...state.settings, depotAddress: 'Anonim veri kümesi', depotLat: 0, depotLng: 0 },
-    };
   return state;
 }

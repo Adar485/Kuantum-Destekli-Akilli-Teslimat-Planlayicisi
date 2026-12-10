@@ -77,15 +77,12 @@ def authorize(principal: Principal, *roles: Role):
 
 
 def planning(principal):
-    authorize(principal, Role.ADMIN, Role.PLANNER)
+    authorize(principal, Role.ADMIN)
 
 
 def publishing(principal):
-    if principal.role not in {Role.ADMIN, Role.PLANNER} and not (
-        principal.role == Role.RESEARCHER and principal.membership.publish_permission
-    ):
-        raise DomainError(403, "FORBIDDEN", "Plan yayımlama yetkiniz yok.")
+    authorize(principal, Role.ADMIN)
 
 
 def research(principal):
-    authorize(principal, Role.ADMIN, Role.RESEARCHER)
+    authorize(principal, Role.ADMIN)

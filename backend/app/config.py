@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     database_url: SecretStr = SecretStr("postgresql+psycopg://quantum_app@127.0.0.1:5432/quantum_delivery")
     migration_database_url: SecretStr | None = None
     auto_migrate: bool = True
-    cors_origins: list[str] = ["http://127.0.0.1:3000"]
+    cors_origins: list[str] = ["http://127.0.0.1:3000", "http://localhost:3000"]
     frontend_url: str = "http://127.0.0.1:3000"
     cookie_secure: bool = False
     session_minutes: int = Field(default=30, ge=5, le=1440)

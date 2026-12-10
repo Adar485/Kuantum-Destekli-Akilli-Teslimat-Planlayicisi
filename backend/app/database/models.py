@@ -105,7 +105,6 @@ class Membership(Record, Tenant, Base):
     user_id: Mapped[str] = fk("users")
     role: Mapped[Role] = mapped_column(enum(Role))
     status: Mapped[str] = mapped_column(default="invited")
-    publish_permission: Mapped[bool] = mapped_column(default=False)
     organization: Mapped[Organization] = relationship(back_populates="memberships")
     user: Mapped[User] = relationship(back_populates="memberships")
     __table_args__ = tenant(
