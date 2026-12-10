@@ -6,6 +6,7 @@ import { useApp } from './provider';
 import { ROLE_LABELS, ROLE_DESCRIPTIONS, roles, type AppUser, type Role } from '@/lib/access';
 import { initials, uid } from '@/lib/format';
 import { Button, Empty, ErrorNote, Field, IconButton, Modal, PageHeading, Tag } from './ui';
+import { RegistrationRequests } from './registration-requests';
 function UserForm({ user, onClose }: { user?: AppUser; onClose: () => void }) {
   const auth = useAuth(),
     { data, toast } = useApp();
@@ -156,6 +157,7 @@ export function UsersPage() {
         </span>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
+      <RegistrationRequests />
       <section className="card">
         <div className="table-toolbar">
           <div className="search-input">

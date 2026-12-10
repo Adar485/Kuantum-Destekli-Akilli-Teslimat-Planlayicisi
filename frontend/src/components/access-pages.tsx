@@ -1,5 +1,5 @@
 'use client';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   Truck,
 } from 'lucide-react';
-import { authRequest } from '@/lib/api';
+import { apiRequest, authRequest } from '@/lib/api';
 import {
   ROLE_LABELS,
   ROLE_DESCRIPTIONS,
@@ -175,6 +175,23 @@ export function RegisterPage() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [sent, setSent] = useState(false);
+  const [organizations, setOrganizations] = useState<{ id: string; name: string }[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    void apiRequest<{ id: string; name: string }[]>('/auth/registration-organizations')
+      .then((result) => {
+        if (active) setOrganizations(result);
+      })
+      .catch((e) => {
+        if (active) {
+          setOrganizations([]);
+          setError(e.message);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   async function register(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
@@ -188,6 +205,11 @@ export function RegisterPage() {
       setError('Hesap rolünüzü seçin.');
       return;
     }
+    const orgId = organizations?.length === 1 ? organizations[0].id : String(f.get('orgId') ?? '');
+    if (!orgId) {
+      setError('Başvuracağınız işletmeyi seçin.');
+      return;
+    }
     setBusy(true);
     try {
       await authRequest('/auth/register', {
@@ -195,6 +217,7 @@ export function RegisterPage() {
         email: String(f.get('email')).trim().toLowerCase(),
         password: String(f.get('password')),
         requested_role: role,
+        org_id: orgId,
       });
       form.reset();
       setSent(true);
@@ -213,7 +236,10 @@ export function RegisterPage() {
         <div className="auth-result" role="status">
           <Check size={26} />
           <h2>Kayıt talebiniz alındı</h2>
-          <p>E-posta doğrulaması ve gerekli rol onayı tamamlandıktan sonra giriş yapabilirsiniz.</p>
+          <p>
+            E-postanızdaki bağlantıyla adresinizi doğrulayın. Başvurunuz yöneticinin önüne düşecek;
+            onaylandığında kayıt şifrenizle giriş yapabilirsiniz.
+          </p>
           <Link href="/giris" className="button button-primary">
             Giriş ekranına dön
             <ArrowRight size={16} />
@@ -222,6 +248,25 @@ export function RegisterPage() {
       ) : (
         <form className="auth-form" onSubmit={register}>
           {error && <ErrorNote>{error}</ErrorNote>}
+          {organizations && organizations.length > 1 && (
+            <Field label="Başvurulan işletme">
+              <select name="orgId" required defaultValue="">
+                <option value="" disabled>
+                  İşletme seçin
+                </option>
+                {organizations.map((org) => (
+                  <option key={org.id} value={org.id}>
+                    {org.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {organizations?.length === 0 && !error && (
+            <ErrorNote>
+              Kayıt alabilecek bir işletme bulunmuyor. İşletme yöneticinizle görüşün.
+            </ErrorNote>
+          )}
           <Field label="Ad soyad">
             <input name="name" required minLength={2} maxLength={100} autoComplete="name" />
           </Field>
@@ -569,8 +614,8 @@ export function VerifyEmailPage() {
     <AuthLayout title="E-posta doğrulama" description="Hesabınızın e-posta adresini doğrulayın.">
       {state === 'done' ? (
         <p>
-          E-posta adresiniz doğrulandı. İşletme yöneticiniz üyeliğinizi onayladığında giriş
-          yapabilirsiniz.
+          E-posta adresiniz doğrulandı. Başvurunuz yöneticinin onayına sunuldu. Onaylandığında kayıt
+          şifrenizle giriş yapabilirsiniz.
         </p>
       ) : (
         <>

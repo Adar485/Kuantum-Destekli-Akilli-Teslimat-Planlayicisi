@@ -2,7 +2,7 @@
 
 Kaynak: SQLAlchemy modelleri ve Alembic migration dosyaları. PostGIS tabloları bu listeye dahil değildir.
 
-Uygulama tabloları: 26. Kimlikler UUID, coğrafi alanlar WGS84 geography türündedir.
+Uygulama tabloları: 27. Kimlikler UUID, coğrafi alanlar WGS84 geography türündedir.
 
 ## action_tokens
 
@@ -292,6 +292,21 @@ Uygulama tabloları: 26. Kimlikler UUID, coğrafi alanlar WGS84 geography türü
 | id | UUID | Hayır |  |
 | created_at | DATETIME | Hayır |  |
 | org_id | UUID | Hayır | optimization_runs.org_id, organizations.id |
+
+## registration_requests
+
+| Alan | Tür | Boş olabilir | İlişki |
+|---|---|---|---|
+| user_id | UUID | Hayır | users.id |
+| requested_role | VARCHAR(6) | Hayır |  |
+| status | VARCHAR(20) | Hayır |  |
+| resolved_role | VARCHAR(6) | Evet |  |
+| reviewed_by | UUID | Evet | memberships.user_id, users.id |
+| reviewed_at | DATETIME | Evet |  |
+| rejection_reason | TEXT | Evet |  |
+| id | UUID | Hayır |  |
+| created_at | DATETIME | Hayır |  |
+| org_id | UUID | Hayır | memberships.org_id, organizations.id |
 
 ## route_stops
 

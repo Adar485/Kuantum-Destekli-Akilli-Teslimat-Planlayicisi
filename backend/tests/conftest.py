@@ -41,6 +41,10 @@ def settings(database):
         app_secret="testing-only-key-000000000000000000000000000000000000",
         cors_origins=["http://testserver"],
         frontend_url="http://testserver",
+        smtp_host=None,
+        smtp_user=None,
+        smtp_password=None,
+        smtp_from=None,
     )
 
 

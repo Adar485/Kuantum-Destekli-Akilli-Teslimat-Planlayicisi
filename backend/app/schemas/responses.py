@@ -53,6 +53,26 @@ class SessionOut(Output):
     csrfToken: str
 
 
+class RegistrationOrganizationOut(Output):
+    id: str
+    name: str
+
+
+class RegistrationRequestOut(Output):
+    id: str
+    org_id: str
+    user_id: str
+    full_name: str
+    email: str
+    requested_role: Role
+    status: Literal["pending_email", "pending", "approved", "rejected"]
+    resolved_role: Role | None
+    created_at: datetime
+    reviewed_at: datetime | None
+    reviewed_by: str | None
+    rejection_reason: str | None
+
+
 class MessageOut(Output):
     status: str
     message: str | None = None

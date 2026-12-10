@@ -27,6 +27,9 @@ erDiagram
   experiments ||--o{ optimization_runs : compares
   experiments o|--o| patch_pools : shares
   datasets o|--o{ experiments : supplies
+  organizations ||--o{ registration_requests : receives
+  users ||--o{ registration_requests : submits
+  memberships ||--o{ registration_requests : reviews
   users ||--o{ auth_sessions : opens
   users ||--o{ action_tokens : requests
   action_tokens ||--o{ mail_outbox : dispatches
@@ -36,7 +39,7 @@ erDiagram
 
 PDF'deki 16 çekirdek tablo: users, depots, vehicles, vehicle_states, orders, plan_versions, routes, route_stops, events, optimization_runs, experiments, candidate_patches, quantum_executions, travel_matrices, system_settings, audit_logs.
 
-İşletme kapsamı ve güncel frontend için eklenen 10 tablo: organizations, memberships, auth_sessions, action_tokens, mail_outbox, login_attempts, datasets, patch_pools, idempotency_records, run_events.
+İşletme kapsamı ve güncel frontend için eklenen 11 tablo: organizations, memberships, auth_sessions, action_tokens, mail_outbox, login_attempts, datasets, patch_pools, idempotency_records, run_events, registration_requests.
 
 ## Tutarlılık kuralları
 
@@ -56,8 +59,10 @@ PDF'deki 16 çekirdek tablo: users, depots, vehicles, vehicle_states, orders, pl
 
 ## Migration akışı
 
-`0001_extensions` PostGIS'i denetler. `0002_schema` 26 uygulama tablosunu ve indeksleri oluşturur. `0003_integrity_guards` tarihçe, araştırma girdisi ve sürücü rolü tetikleyicilerini kurar. `0004_two_roles` planlama/araştırma rollerini ADMIN ile birleştirir, değişen oturumları iptal eder ve publish_permission sütununu kaldırır. Tabloların sayısı 26 olarak kalır.
+`0001_extensions` PostGIS'i denetler. `0002_schema` 26 uygulama tablosunu ve indeksleri oluşturur. `0003_integrity_guards` tarihçe, araştırma girdisi ve sürücü rolü tetikleyicilerini kurar. `0004_two_roles` planlama/araştırma rollerini ADMIN ile birleştirir, değişen oturumları iptal eder ve publish_permission sütununu kaldırır. 0005_registration_requests başvuru ve yönetici kararlarını saklayan tabloyu ekler; güncel uygulama tablosu sayısı 27 olur.
 
 Startup migration işlemi advisory lock kullanır. Yeni şema eklenir; mevcut veriler her başlangıçta silinmez. Başlangıçta veritabanı oluşturmak veya bir PostGIS Windows kurulumunu otomatik yapmak uygulamanın görevi değildir.
 
 Yalnız kod güncellemesiyle yeni tablo/sütun eklemek için yeni Alembic migration gerekir. ORM modelini değiştirmek mevcut veritabanını tek başına güncellemez.
+
+registration_requests işletme/kullanıcı başına tekildir. Başvuru rolü, durum, verilen rol, inceleyen yönetici, karar zamanı ve ret gerekçesi tutulur. İnceleyen yönetici aynı işletmenin üyeliğine bileşik yabancı anahtarla bağlıdır. Karar alanlarının durumla tutarlılığı CHECK ile korunur.

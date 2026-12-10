@@ -17,7 +17,7 @@ Son aktif yönetici kapatılamaz veya farklı role taşınamaz. Parola, rol veya
 
 İlk yönetici `py -3.10 -m app.cli init-admin` ile işletme kurulumunda oluşturulur. Hazır hesap bulunmaz.
 
-Kaydol formundaki yönetici ve sürücü seçenekleri bir taleptir. Kayıt, pasif kullanıcı ve e-posta doğrulama bağlantısı üretir; işletme üyeliği veya yönetici yetkisi vermez. Yönetici kayıtlı e-posta adresini kendi işletmesine davet ederek rolünü belirler. Davet bağlantısı kabul edilince üyelik etkinleşir.
+Kaydol formundaki yönetici ve sürücü seçenekleri bir taleptir. Kayıt, pasif kullanıcı ve e-posta doğrulama bağlantısı üretir; işletme üyeliği veya yönetici yetkisi vermez. E-posta doğrulandıktan sonra işletmeye bağlı kayıt başvurusu yöneticinin Kayıt başvuruları listesine düşer. Yönetici rolü belirleyip Onayla veya Reddet işlemini yapar. Onay üyeliği etkinleştirir; kullanıcı kaydolurken belirlediği şifreyle giriş yapar. Yeniden davet veya şifre belirleme gerekmez.
 
 ## Sayfalar
 
@@ -29,7 +29,7 @@ Kaydol formundaki yönetici ve sürücü seçenekleri bir taleptir. Kayıt, pasi
 | /sifremi-unuttum | Hesap varlığını açıklamadan sıfırlama isteği |
 | /sifre-sifirla?token=… | Şifre yenileme veya davet kabulü |
 | /profil | Profil adı, oturum yenileme ve çıkış |
-| /kullanicilar | İşletme yöneticisinin kullanıcı/rol işlemleri |
+| /kullanicilar | Kayıt başvurularını onaylama/reddetme ve kullanıcı/rol işlemleri |
 
 SMTP ayarları ve mailer süreci gereklidir. Yapılandırma yokken bağlantılar tarayıcıya döndürülmez veya gönderilmiş gibi sunulmaz.
 
@@ -61,3 +61,18 @@ Yayımlama artık yalnız ADMIN rolünün yetkisidir. Bağımsız publish_permis
 SSE iş takibi her yenilemede oturum ve ADMIN üyeliğini yeniden doğrular. Sürücüye rol dışı deney, kullanıcı yönetimi veya planlama erişimi verilmez. İşletmeler arası kapsam kontrolleri iki rol için de devam eder.
 
 Migration'ın downgrade işlemi önceki şema biçimini geri getirir; birleştirilmiş hesapların eski görev ayrımını otomatik olarak yeniden oluşturmaz.
+
+## Kayıt başvuruları
+
+Kayıtlar registration_requests tablosunda işletmeye bağlı tutulur. Akış pending_email → pending → approved/rejected şeklindedir. pending_email kayıtları yönetici listesinde görünmez ve karara bağlanamaz. E-posta doğrulaması tek başına hesabı etkinleştirmez.
+
+- GET /auth/registration-organizations kayıt alınabilen işletmelerin ad/kimliklerini verir. Tek işletme varsa otomatik seçilir; birden fazlaysa kayıt ekranında seçim gerekir.
+- GET /registration-requests?status=pending yalnız yöneticinin kendi işletmesindeki doğrulanmış başvuruları, sayfalı olarak listeler. approved ve rejected filtreleri karar geçmişini gösterir.
+- POST /registration-requests/{id}/approve rolü ve isteğe bağlı sürücü aracını kabul eder. Rolün son kararını yönetici verir. Mevcut parola özeti değişmez; üyelik ve hesap etkinleşir.
+- POST /registration-requests/{id}/reject isteğe bağlı ret gerekçesi alır. O işletmedeki bekleyen davetler geçersizleştirilir. Başka işletmenin etkin üyeliği devre dışı bırakılmaz.
+
+Tekrarlanan kararlar 409; çapraz işletme kayıtları 404; sürücü inceleme girişimleri 403 döndürür. Kararlar satır/işletme kilitleriyle korunur ve audit günlüğüne kaydedilir. Arayüz başvuruları 30 saniyede bir yeniler; Yenile düğmesi de bulunur.
+
+0005_registration_requests eski üyeliği olmayan pasif kayıtları, yalnız tek uygun işletme varsa bu işletmeye taşır. Doğrulanmış hesap pending olur; şifreler ve etkinlik durumları korunur. Birden fazla uygun işletme varsa belirsiz eski kayıtlar hiçbir yöneticiye topluca açıklanmaz; hesap sahibi kayıt ekranında işletmesini seçerek mevcut şifresiyle başvuru oluşturabilir.
+
+Doğrudan yönetici daveti ayrı bir seçenek olarak korunur; kendi kaydını yapan kullanıcıların normal akışı için zorunlu değildir.

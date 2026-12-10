@@ -24,7 +24,7 @@ backend/
 docs/                       API sözleşmesi, veri modeli ve uygulama kapsamı
 ```
 
-Otomatik oluşturulan hesap veya operasyon verisi bulunmaz. İlk işletme yöneticisi kurulum komutuyla oluşturulur; diğer kullanıcılar işletme daveti ve e-posta doğrulamasıyla katılır.
+Otomatik oluşturulan hesap veya operasyon verisi bulunmaz. İlk işletme yöneticisi kurulum komutuyla oluşturulur; diğer kullanıcılar kaydolup e-postalarını doğrular. Başvuruları yöneticinin önüne düşer; yönetici onayladığında kayıt şifreleriyle giriş yaparlar.
 
 
 ## Kurulum ve çalıştırma
@@ -117,7 +117,7 @@ flowchart TD
   DB --> E["E-posta işçisi → SMTP"]
 ```
 
-İki rol bulunur: **yönetici (ADMIN)** ve **sürücü (DRIVER)**. Yönetici sipariş, filo, başlangıç/yeniden planlama, yayımlama, veri kümesi, kuantum deneyi ve kullanıcı yönetiminin tamamını yürütür. Sürücü yalnız kendi aracının rotasını görür ve teslimat/yola çıkış/gecikme bildirir. Deney çalıştırmaları canlı plan oluşturmaz veya yayımlanmaz. [Rol ve hesap akışları](docs/ROLES_AND_AUTH.md). Güncel kapsam ve geçiş ayrıntıları: [iki rollü proje mimarisi](docs/TWO_ROLE_ARCHITECTURE.md).
+İki rol bulunur: **yönetici (ADMIN)** ve **sürücü (DRIVER)**. Yönetici sipariş, filo, başlangıç/yeniden planlama, yayımlama, veri kümesi, kuantum deneyi ve kullanıcı yönetiminin tamamını yürütür. Sürücü yalnız kendi aracının rotasını görür ve teslimat/yola çıkış/gecikme bildirir. Deney çalıştırmaları canlı plan oluşturmaz veya yayımlanmaz. Yönetici, Kullanıcılar ve roller ekranında doğrulanmış kayıt başvurularını onaylar veya reddeder. [Rol ve hesap akışları](docs/ROLES_AND_AUTH.md). Güncel kapsam ve geçiş ayrıntıları: [iki rollü proje mimarisi](docs/TWO_ROLE_ARCHITECTURE.md).
 
 ## Yeniliklerimiz ve araştırma hedefi
 

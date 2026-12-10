@@ -1,5 +1,17 @@
 # Doğrulama kaydı
 
+## 10 Aralık 2026 — e-posta sonrası yönetici başvuru incelemesi
+
+- 46 backend testi gerçek PostgreSQL/PostGIS üzerinde geçti. Onay/red, doğrulanmamış hesabın engellenmesi, rolün yönetici tarafından belirlenmesi, tekrar kararın engellenmesi, çapraz işletme izolasyonu, sürücü erişiminin reddi ve eski davetle ret kararının aşılamaması test edildi.
+- Onaylanan hesap, kayıt sırasında belirlediği şifreyle giriş yaptı; parola özeti değişmedi. Ret başka işletmenin üyeliğini devre dışı bırakmaz.
+- Tek ve çok işletmeli eski kayıt geçişleri dış transaction altında downgrade/upgrade ile test edildi. Belirsiz kayıtlar birden çok işletmeye açıklanmadı.
+- 17 frontend birim testi ve 10 hesap/başvuru tarayıcı senaryosu geçti. Onay/red senaryoları mobilde de kontrol edildi; işlem düğmeleri yatay kaydırma olmadan görünür.
+- TypeScript, ESLint ve Ruff kontrolleri başarılı. Next.js üretim derlemesi tamamlandı.
+- Sıfırdan PostGIS kurulumu 0001..0005 migration zinciriyle doğrulandı; 27 uygulama tablosu ve sıfır ORM şema farkı.
+- Güncel OpenAPI ve alan sözlüğü üretildi: 67 HTTP işlemi. Yeni kayıt/başvuru uçları ve org_id alanı belgelendi.
+- quantum_delivey üzerine 0005_registration_requests uygulandı. Mevcut şifreler, hesap durumları ve operasyon kayıt sayıları korundu. Önceden doğrulanmış hesap için 1 bekleyen başvuru oluştu; hiçbir hesap otomatik onaylanmadı.
+- Test ayarları gerçek SMTP hesabından ayrıldı; otomatik testler gerçek e-posta göndermedi. Kullanıcının SMTP ayarları değiştirilmedi.
+
 ## 10 Aralık 2026 — iki rollü güncelleme
 
 - Python 3.10 ile gerçek PostgreSQL/PostGIS üzerinde 37 backend testi geçti.

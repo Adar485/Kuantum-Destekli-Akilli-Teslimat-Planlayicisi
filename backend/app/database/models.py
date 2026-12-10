@@ -113,6 +113,31 @@ class Membership(Record, Tenant, Base):
     )
 
 
+class RegistrationRequest(Record, Tenant, Base):
+    __tablename__ = "registration_requests"
+    user_id: Mapped[str] = fk("users")
+    requested_role: Mapped[Role] = mapped_column(enum(Role))
+    status: Mapped[str] = mapped_column(String(20), default="pending_email", server_default="pending_email")
+    resolved_role: Mapped[str | None] = mapped_column(String(6))
+    reviewed_by: Mapped[str | None] = fk("users", nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+    __table_args__ = tenant(
+        UniqueConstraint("org_id", "user_id"),
+        ForeignKeyConstraint(["org_id", "reviewed_by"], ["memberships.org_id", "memberships.user_id"]),
+        CheckConstraint("status IN ('pending_email','pending','approved','rejected')", name="status"),
+        CheckConstraint("resolved_role IS NULL OR resolved_role IN ('ADMIN','DRIVER')", name="resolved_role"),
+        CheckConstraint(
+            "(status IN ('pending_email','pending') AND reviewed_by IS NULL AND reviewed_at IS NULL AND resolved_role IS NULL AND rejection_reason IS NULL) OR "
+            "(status='approved' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND resolved_role IS NOT NULL AND rejection_reason IS NULL) OR "
+            "(status='rejected' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND resolved_role IS NULL)",
+            name="decision",
+        ),
+        Index("ix_registration_requests_queue", "org_id", "status", "created_at"),
+        Index("ix_registration_requests_user", "user_id"),
+    )
+
+
 class AuthSession(Record, Base):
     __tablename__ = "auth_sessions"
     user_id: Mapped[str] = fk("users")

@@ -76,3 +76,7 @@ npm run build
 ```
 
 Tarayıcı testleri Microsoft Edge kullanır. Test sırasında API yanıtları yalnız test kapsamındaki ağ taklitleriyle sağlanır; bu, frontend sözleşmesini doğrular ve gerçek backend entegrasyon testi değildir. Test sunucusu 3100 portunu, görüntüler ve raporlar `work/frontend-qa` klasörünü kullanır.
+
+## Kayıt başvurusu inceleme
+
+Kullanıcılar ve roller ekranındaki Kayıt başvuruları paneli, e-postası doğrulanmış talepleri 30 saniyede bir yeniler. Yönetici başvuruyu onaylar veya gerekçeyle reddeder; karar geçmişini filtreleyebilir. Onayda verilecek rol seçilir, sürücü aracı isteğe bağlı atanır. Kayıt ekranı tek işletmeyi otomatik seçer, birden fazla işletme olduğunda seçim ister. Onaylanan kullanıcı tekrar davet edilmeden mevcut şifresiyle giriş yapar.

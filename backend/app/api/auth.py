@@ -6,13 +6,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.database.models import User, Membership, LoginAttempt
-from app.database.base import uid, utcnow
-from app.domain.enums import Role
+from app.database.base import utcnow
 from app.domain.errors import DomainError
 from app.schemas.requests import Login, Registration, EmailRequest, ResetPassword, TokenRequest, ProfilePatch
 from app.auth.dependencies import Principal, get_principal
 from app.auth.security import csrf, valid_csrf, digest, password_hash, session_jwt
 from app.services import auth as service
+from app.services import registrations
+from app.schemas.responses import RegistrationOrganizationOut
 from app.services.common import iso, audit
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -119,28 +120,21 @@ def profile(body: ProfilePatch, p: Principal = Depends(get_principal), db: Sessi
     return service.user_front(db, p.user, p.membership)
 
 
+@router.get("/registration-organizations", response_model=list[RegistrationOrganizationOut])
+def registration_organizations(db: Session = Depends(get_db)):
+    return [{"id": org.id, "name": org.name} for org in registrations.organizations(db)]
+
+
 @router.post("/register", status_code=202, response_model=MessageOut, response_model_exclude_unset=True)
 def register(body: Registration, request: Request, db: Session = Depends(get_db)):
     email = str(body.email).lower()
     key = service.rate_limit(db, "register:" + email, 5)
     db.add(LoginAttempt(key_hash=key, succeeded=False))
-    if not db.scalar(select(User.id).where(User.email == email)):
-        user = User(
-            username="user-" + uid().replace("-", "")[:24],
-            email=email,
-            full_name=body.name.strip(),
-            password_hash=password_hash(body.password),
-            role=Role(body.requested_role.upper()),
-            is_active=False,
-            email_verified=False,
-        )
-        db.add(user)
-        db.flush()
-        service.issue_token(db, user, "verify", request.app.state.settings)
+    registrations.register(db, body, request.app.state.settings)
     db.commit()
     return {
         "status": "pending_verification",
-        "message": "Kayıt talebiniz alındı. E-posta doğrulaması ve işletme onayı gerekir.",
+        "message": "Kayıt talebiniz alındı. E-postanızı doğruladığınızda başvurunuz yöneticinin onayına sunulur.",
     }
 
 
@@ -149,11 +143,12 @@ def verify_email(body: TokenRequest, request: Request, db: Session = Depends(get
     token = service.consume_token(db, body.token, {"verify"}, request.app.state.settings)
     user = db.get(User, token.user_id)
     user.email_verified = True
+    registrations.verified(db, user)
     token.used_at = utcnow()
     db.commit()
     return {
         "status": "verified",
-        "message": "E-posta doğrulandı. İşletme üyeliği onayından sonra giriş yapabilirsiniz.",
+        "message": "E-posta doğrulandı. Başvurunuz yöneticinin onayına sunuldu; onaylandıktan sonra kayıt şifrenizle giriş yapabilirsiniz.",
     }
 
 

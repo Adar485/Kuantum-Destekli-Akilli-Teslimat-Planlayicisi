@@ -12,6 +12,7 @@
 | PATCH | /api/v1/auth/profile | Profile |
 | POST | /api/v1/auth/refresh | Refresh |
 | POST | /api/v1/auth/register | Register |
+| GET | /api/v1/auth/registration-organizations | Registration Organizations |
 | POST | /api/v1/auth/reset-password | Reset Password |
 | GET | /api/v1/auth/session | Session |
 | POST | /api/v1/auth/verify-email | Verify Email |
@@ -50,6 +51,9 @@
 | POST | /api/v1/planning-runs/{identity}/cancel | Frontend Cancel |
 | GET | /api/v1/planning-runs/{identity}/events | Stream |
 | GET | /api/v1/plans/active | Active Plan |
+| GET | /api/v1/registration-requests | Registration Requests |
+| POST | /api/v1/registration-requests/{identity}/approve | Approve Registration |
+| POST | /api/v1/registration-requests/{identity}/reject | Reject Registration |
 | POST | /api/v1/runs | Create Run |
 | GET | /api/v1/runs | List Runs |
 | GET | /api/v1/runs/{identity} | Get Run |
@@ -68,7 +72,7 @@
 | GET | /api/v1/vehicles/states | Vehicle States |
 | PATCH | /api/v1/vehicles/{identity} | Patch Vehicle |
 
-Toplam 63 HTTP işlemi. SSE uçları aynı çalıştırmayı izler; yeni iş başlatmaz.
+Toplam 67 HTTP işlemi. SSE uçları aynı çalıştırmayı izler; yeni iş başlatmaz.
 
 ## İstek ve yanıt kuralları
 

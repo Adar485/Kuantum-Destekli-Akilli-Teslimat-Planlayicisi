@@ -31,6 +31,16 @@ class Registration(Strict):
     email: EmailStr
     password: str = Field(min_length=12, max_length=128)
     requested_role: Literal["admin", "driver"]
+    org_id: UUID | None = None
+
+
+class RegistrationApproval(Strict):
+    role: Role | Literal["admin", "driver"] | None = None
+    vehicle_id: UUID | None = None
+
+
+class RegistrationRejection(Strict):
+    reason: str | None = Field(default=None, max_length=500)
 
 
 class EmailRequest(Strict):

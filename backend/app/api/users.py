@@ -12,8 +12,65 @@ from app.domain.errors import DomainError
 from app.schemas.requests import UserCreate, UserPatch, UserInvitation
 from app.services.auth import user_canonical, issue_token, revoke_sessions
 from app.services.common import org_lock, scoped, audit, bump
+from typing import Literal
+from app.database.models import RegistrationRequest
+from app.schemas.requests import RegistrationApproval, RegistrationRejection
+from app.schemas.responses import RegistrationRequestOut
+from app.services import registrations
+from app.api.pagination import paginate
 
 router = APIRouter(tags=["Users"])
+
+
+@router.get("/registration-requests", response_model=Page[RegistrationRequestOut])
+def registration_requests(
+    status: Literal["pending", "approved", "rejected"] = "pending",
+    page: int = 1,
+    page_size: int = 50,
+    p: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    authorize(p, Role.ADMIN)
+    return paginate(
+        db,
+        RegistrationRequest,
+        [
+            RegistrationRequest.org_id == p.org_id,
+            RegistrationRequest.status == status,
+            RegistrationRequest.user_id.in_(select(User.id).where(User.email_verified.is_(True))),
+        ],
+        lambda row: registrations.output(db, row),
+        page,
+        page_size,
+        "-created_at",
+        {"created_at"},
+    )
+
+
+@router.post("/registration-requests/{identity}/approve", response_model=RegistrationRequestOut)
+def approve_registration(
+    identity: str,
+    body: RegistrationApproval,
+    p: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    authorize(p, Role.ADMIN)
+    row = registrations.approve(db, p, identity, body)
+    db.commit()
+    return registrations.output(db, row)
+
+
+@router.post("/registration-requests/{identity}/reject", response_model=RegistrationRequestOut)
+def reject_registration(
+    identity: str,
+    body: RegistrationRejection,
+    p: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    authorize(p, Role.ADMIN)
+    row = registrations.reject(db, p, identity, body)
+    db.commit()
+    return registrations.output(db, row)
 
 
 @router.get("/users", response_model=Page[UserOut], response_model_exclude_unset=True)

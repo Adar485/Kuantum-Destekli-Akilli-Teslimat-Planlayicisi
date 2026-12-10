@@ -137,6 +137,7 @@ def create_app(settings=None, database=None):
             "/api/v1/auth/login",
             "/api/v1/auth/csrf",
             "/api/v1/auth/register",
+            "/api/v1/auth/registration-organizations",
             "/api/v1/auth/verify-email",
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",

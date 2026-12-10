@@ -62,11 +62,11 @@ Planlama, yayımlama, deney, kullanıcı yönetimi ve optimizasyon iş listeleri
 
 Sürücü erişiminde araç–kullanıcı ve işletme ilişkileri doğrulanır. Sürücü başka bir aracın teslimatına müdahale edemez. İstek gövdesine rol veya ek yayımlama izni yazarak yetki alınamaz.
 
-Bağımsız `publish_permission` / `publishPermission` alanları kaldırılmıştır. Yayımlama yetkisi doğrudan ADMIN rolünden gelir. Kanonik ve frontend uyum uçları aynı politikayı uygular. Güncel 63 HTTP işleminin şemaları [OpenAPI](openapi.json) ve [API listesinde](API.md) bulunur.
+Bağımsız `publish_permission` / `publishPermission` alanları kaldırılmıştır. Yayımlama yetkisi doğrudan ADMIN rolünden gelir. Kanonik ve frontend uyum uçları aynı politikayı uygular. Güncel 67 HTTP işleminin şemaları [OpenAPI](openapi.json) ve [API listesinde](API.md) bulunur.
 
 ## Veritabanı geçişi
 
-26 uygulama tablosu korunur. `users.role` ve `memberships.role`, yalnız ADMIN/DRIVER değerlerini kabul eden CHECK kısıtları ve VARCHAR(6) alanlarıyla tutulur. `memberships.publish_permission` sütunu kaldırılmıştır.
+27 uygulama tablosu bulunur; 0005 ile kayıt başvuruları eklenmiştir. `users.role` ve `memberships.role`, yalnız ADMIN/DRIVER değerlerini kabul eden CHECK kısıtları ve VARCHAR(6) alanlarıyla tutulur. `memberships.publish_permission` sütunu kaldırılmıştır.
 
 `0004_two_roles` migration'ı:
 
@@ -83,7 +83,7 @@ Downgrade önceki şemayı geri getirir; birleştirilmiş kullanıcıların geç
 
 ## Kayıt ve giriş akışı
 
-Kayıtta yönetici seçmek doğrudan yönetici yetkisi vermez. Hesap pasif ve doğrulanmamış oluşturulur; işletme üyeliği kendiliğinden eklenmez. E-posta doğrulaması ve işletme davet/onay akışı tamamlanmalıdır. İlk yönetici terminalde `py -3.10 -m app.cli init-admin` ile oluşturulur.
+Kayıtta yönetici seçmek doğrudan yönetici yetkisi vermez. Hesap pasif ve doğrulanmamış oluşturulur; işletme üyeliği kendiliğinden eklenmez. E-posta doğrulanınca başvuru yöneticiye sunulur; yönetici onaylarsa mevcut kayıt şifresiyle giriş açılır. Başvuru için yeniden davet gerekmez. İlk yönetici terminalde `py -3.10 -m app.cli init-admin` ile oluşturulur.
 
 Giriş e-posta/şifreyle yapılır. Parolalar Argon2 ile özetlenir. HttpOnly oturum çerezi, CSRF doğrulaması ve iptal edilebilir veritabanı oturumu kullanılır. Rol/hesap durumu/parola değişikliği ilgili oturumları kapatır.
 
@@ -98,3 +98,5 @@ En fazla 16 mantıksal kübit ve QAOA p=1..3 sınırı devam eder. Aer simülasy
 Backend klasöründe `py -3.10 -m app.cli migrate` bekleyen migration'ı uygular. AUTO_MIGRATE açıkken API başlangıcı da bunu yapar. Veritabanını silip yeniden oluşturmaya gerek yoktur.
 
 Kod güncellemesinden sonra eski frontend, API ve worker süreçlerini durdurup ana klasördeki `baslat.bat` ile yeniden başlatın. Rolü değişen kullanıcılar tekrar giriş yapmalıdır. SMTP yapılandırması ve gerçek IBM cihazı bağlantısı ayrı kurulum adımları olarak kalır.
+
+Kayıt başvuruları Kullanıcılar ve roller ekranının üst bölümündedir. Yönetici Onayla/Reddet düğmelerini kullanır; onayda verilecek rolü seçebilir. Talepler işletme kapsamında tutulur, doğrulanmamış adresler listelenmez ve onay/red geçmişi korunur. Ayrıntılar: [hesap akışları](ROLES_AND_AUTH.md).

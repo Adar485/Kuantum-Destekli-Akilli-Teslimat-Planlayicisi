@@ -16,7 +16,7 @@ Esas alınan belge: **Quantum_SmartDelivery_Planner_Proje_Dokumani.pdf**, sürü
 
 ## Veritabanı, PDF s. 75–96
 
-PDF'deki 16 çekirdek tablo SQLAlchemy modelinde bulunur. İşletme, oturum, e-posta ve araştırma izolasyonu için 10 destek tablo eklenmiştir. Tüm alanlar [DATABASE_FIELDS.md](DATABASE_FIELDS.md), ilişkiler ve kısıtlar [DATABASE.md](DATABASE.md) içindedir.
+PDF'deki 16 çekirdek tablo SQLAlchemy modelinde bulunur. İşletme, oturum, e-posta ve araştırma izolasyonu için 11 destek tablo eklenmiştir. Tüm alanlar [DATABASE_FIELDS.md](DATABASE_FIELDS.md), ilişkiler ve kısıtlar [DATABASE.md](DATABASE.md) içindedir.
 
 Migration kaynakları: [versions](../backend/app/database/migrations/versions). API başlamadan bekleyen migration'lar uygulanır. PostGIS paketinin Windows kurulumu ve hedef veritabanının oluşturulması operatör adımıdır.
 
@@ -36,7 +36,7 @@ Migration kaynakları: [versions](../backend/app/database/migrations/versions). 
 | Sürücü: 3 | rota, teslim edildi, gecikme | app/api/driver.py |
 | Sağlık: 1 | health | app/main.py |
 
-Bu 39 işlem dışında güncel frontend'in csrf/session/register/reset/profile/invitation, frontend-state, planning-runs, SSE, veri kümesi ve araştırma uyum uçları vardır. Belgelenen toplam 63 HTTP işlemi [API.md](API.md) içinde otomatik listelenir.
+Bu 39 işlem dışında güncel frontend'in csrf/session/register/reset/profile/invitation, frontend-state, planning-runs, SSE, veri kümesi ve araştırma uyum uçları vardır. Belgelenen toplam 67 HTTP işlemi [API.md](API.md) içinde otomatik listelenir.
 
 ## Kuantum ve rota kısıtları, PDF s. 127–133
 
@@ -63,3 +63,5 @@ Gerçek işletme veritabanına bağlanmak için yerel .env değerleri gerekir. S
 Araştırma veri kümelerinden isim/adres alanları kaldırılır ve kimlikler yeniden üretilir; korunmuş konum verisi tam anonimlik garantisi vermez. Sentetik veya paylaşım izni bulunan araştırma girdileri kullanılmalıdır.
 
 Akademik performans ve özgünlük iddiaları henüz büyük deney kampanyasıyla kanıtlanmış sonuçlar değildir. Kod, bu deneyleri aynı aday havuzuyla yapacak mekanizmaları sağlar.
+
+Son kullanıcı kararıyla kendi kaydını yapan kullanıcılar yeniden davet edilmez. E-posta doğrulaması ardından registration_requests üzerinden yönetici onay/red akışı uygulanır; 0005 migration ve /registration-requests uçları bu akışı karşılar.

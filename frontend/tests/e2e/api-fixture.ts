@@ -6,9 +6,32 @@ import { scopeState, type Role } from '../../src/lib/access';
 import type { AppState } from '../../src/lib/types';
 export async function mockApi(
   page: Page,
-  options: { role?: Role; empty?: boolean; loginFails?: boolean } = {},
+  options: {
+    role?: Role;
+    empty?: boolean;
+    loginFails?: boolean;
+    pendingRegistration?: boolean;
+  } = {},
 ) {
   const user = { ...TEST_USERS.find((u) => u.role === (options.role ?? 'admin'))! };
+  const users = TEST_USERS.map((user) => ({ ...user }));
+  const registrations = options.pendingRegistration
+    ? [
+        {
+          id: 'registration-test',
+          org_id: user.orgId,
+          user_id: 'applicant-test',
+          full_name: 'Başvuran Kullanıcı',
+          email: 'basvuran@example.org',
+          requested_role: 'DRIVER',
+          status: 'pending',
+          resolved_role: null as string | null,
+          created_at: new Date().toISOString(),
+          reviewed_at: null as string | null,
+          rejection_reason: null as string | null,
+        },
+      ]
+    : [];
   const calls: { path: string; method: string; body: Record<string, unknown>; csrf?: string }[] =
     [];
   const state: AppState = options.empty ? createEmptyState() : createSeed();
@@ -39,6 +62,8 @@ export async function mockApi(
     const send = async (data: unknown, status = 200) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
     if (path === '/auth/csrf') return send({ csrfToken: 'test-csrf-token' });
+    if (path === '/auth/registration-organizations')
+      return send([{ id: user.orgId, name: user.orgName }]);
     if (path === '/auth/session')
       return authenticated ? send(session()) : send({ detail: 'Giriş gerekli.' }, 401);
     if (path === '/auth/login') {
@@ -66,7 +91,32 @@ export async function mockApi(
       return send({ status: 'updated' });
     }
     if (path === '/frontend-state') return send(scopeState(state, user));
-    if (path === '/users') return send(TEST_USERS);
+    if (path === '/users') return send(users);
+    if (path === '/registration-requests') {
+      const status = new URL(request.url()).searchParams.get('status') ?? 'pending';
+      const items = registrations.filter((row) => row.status === status);
+      return send({ items, total: items.length, page: 1, page_size: 200 });
+    }
+    if (path.startsWith('/registration-requests/') && method === 'POST') {
+      const row = registrations.find((row) => row.id === path.split('/')[2]);
+      if (!row) return send({ detail: 'Başvuru yok.' }, 404);
+      row.status = path.endsWith('/approve') ? 'approved' : 'rejected';
+      row.reviewed_at = new Date().toISOString();
+      row.resolved_role =
+        row.status === 'approved' ? String(body.role ?? row.requested_role) : null;
+      row.rejection_reason = row.status === 'rejected' ? String(body.reason ?? '') || null : null;
+      if (row.status === 'approved')
+        users.push({
+          id: row.user_id,
+          name: row.full_name,
+          email: row.email,
+          role: row.resolved_role!.toLowerCase() as Role,
+          status: 'active',
+          orgId: user.orgId,
+          orgName: user.orgName,
+        });
+      return send(row);
+    }
     if (path === '/orders' && method === 'POST') {
       state.orders.unshift(body as unknown as AppState['orders'][number]);
       state.revision++;

@@ -91,7 +91,7 @@ yeni şifreyi iki kez ister; şifre terminalde görünmez. Şifre 12-128 karakte
 olmalıdır. Eski oturumlar ve kullanılmamış hesap işlem bağlantıları iptal edilir.
 Komut hesabı etkinleştirmez ve kullanıcı rollerini değiştirmez.
 
-İlk yönetici CLI ile oluşturulur. Yönetici diğer kullanıcıları e-postayla davet eder. Kaydol ekranındaki rol yalnız taleptir; kayıt ve e-posta doğrulaması işletme üyeliğini otomatik açmaz.
+İlk yönetici CLI ile oluşturulur. Kendi kaydını yapan kullanıcı e-postasını doğrulayınca işletmeye bağlı başvurusu yöneticinin önüne düşer. Yönetici başvuruyu onaylayınca kullanıcı mevcut kayıt şifresiyle giriş yapar; reddedilirse erişim açılmaz. Rol seçimi tek başına yetki vermez. Doğrudan davet ayrı bir yönetici seçeneğidir.
 
 SMTP ayarlarını `.env` içinde doldurun:
 
@@ -165,3 +165,5 @@ Mevcut qiskit-ibm-runtime 0.49.0 Pydantic >=2.13 istediğinden Gradio kısıtıy
 Yalnız ADMIN ve DRIVER kullanılır. Yönetici operasyon, planlama, yayımlama, kullanıcı ve araştırma/deney işlemlerinin tamamına sahiptir. Sürücü kendi aracının rota ve teslimat işlemleriyle sınırlıdır. Kayıt formunda yönetici seçmek tek başına yönetici erişimi vermez; doğrulama ve işletme onayı gerekir.
 
 Mevcut kurulumda backend klasöründe `py -3.10 -m app.cli migrate` çalıştırılır veya AUTO_MIGRATE açıkken API yeniden başlatılır. `0004_two_roles` eski planlama/araştırma rollerini ADMIN yapar, hesap etkinlik durumlarını korur ve publish_permission alanını kaldırır. Veritabanını yeniden oluşturmayın. Kod güncellemesinden sonra API ve worker süreçlerini yeniden başlatın. Yetkisi değişen hesaplar yeniden giriş yapmalıdır. Ayrıntılar: [rol akışları](../docs/ROLES_AND_AUTH.md).
+
+0005_registration_requests, başvuruları ve onay/red geçmişini saklayan 27. uygulama tablosunu ekler. Doğrulanmış mevcut pasif hesaplar, tek uygun işletme varsa bekleyen başvuruya taşınır; otomatik onaylanmaz.
