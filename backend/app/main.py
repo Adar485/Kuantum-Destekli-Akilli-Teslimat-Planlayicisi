@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError, TimeoutError as PoolTimeoutError
 from app.config import get_settings
 from app.database.session import Database, make_engine
 from app.database.bootstrap import migrate
@@ -29,6 +29,15 @@ def create_app(settings=None, database=None):
     app = FastAPI(title="QUANTUM Smart Delivery Planner API", version="1.0.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.database = database
+    from app.services.geocoding import Geocoder
+
+    app.state.geocoder = Geocoder()
+    from app.services.map_tiles import MapTiles
+
+    app.state.map_tiles = MapTiles()
+    from app.services.road_routes import RoadRoutes
+
+    app.state.road_routes = RoadRoutes()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -66,7 +75,8 @@ def create_app(settings=None, database=None):
                 return error(413, "REQUEST_TOO_LARGE", "Dosya veya istek boyutu sınırı aşıldı.")
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Cache-Control"] = "no-store"
+        if not request.url.path.startswith("/api/v1/locations/tiles/") or response.status_code != 200:
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.exception_handler(DomainError)
@@ -90,10 +100,40 @@ def create_app(settings=None, database=None):
     async def unavailable(request, exc):
         return error(503, "DATABASE_UNAVAILABLE", "Veritabanına şu anda erişilemiyor.")
 
-    from app.api import auth, users, resources, operations, plans, runs, experiments, driver
+    @app.exception_handler(PoolTimeoutError)
+    async def pool_busy(request, exc):
+        return error(503, "DATABASE_BUSY", "Sunucu şu anda yoğun. Biraz bekleyip yeniden deneyin.")
+
+    from app.api import (
+        auth,
+        users,
+        resources,
+        operations,
+        plans,
+        runs,
+        experiments,
+        driver,
+        locations,
+        lifecycle,
+        road_geometry,
+        quantum_capabilities,
+    )
     from app.schemas.responses import ErrorOut
 
-    for module in (auth, users, resources, operations, plans, runs, experiments, driver):
+    for module in (
+        auth,
+        users,
+        resources,
+        operations,
+        plans,
+        runs,
+        experiments,
+        driver,
+        locations,
+        lifecycle,
+        road_geometry,
+        quantum_capabilities,
+    ):
         app.include_router(
             module.router,
             prefix="/api/v1",

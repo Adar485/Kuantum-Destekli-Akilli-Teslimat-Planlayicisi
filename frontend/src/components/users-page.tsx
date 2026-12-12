@@ -30,7 +30,7 @@ function UserForm({ user, onClose }: { user?: AppUser; onClose: () => void }) {
           orgName: auth.user!.orgName,
           vehicleId: role === 'driver' ? String(f.get('vehicleId') ?? '') : undefined,
         },
-        data.vehicles.map((v) => v.id),
+        data.vehicles.filter((v) => !v.deleted).map((v) => v.id),
       );
       toast(user ? 'Kullanıcı bilgileri güncellendi.' : 'Kullanıcı kaydı oluşturuldu.');
       onClose();
@@ -90,7 +90,7 @@ function UserForm({ user, onClose }: { user?: AppUser; onClose: () => void }) {
                   <option value="" disabled>
                     Araç seçin
                   </option>
-                  {data.vehicles.map((v) => (
+                  {data.vehicles.filter((v) => !v.deleted).map((v) => (
                     <option value={v.id} key={v.id}>
                       {v.plate} · {v.driver}
                     </option>

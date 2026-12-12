@@ -79,3 +79,72 @@ def test_shot_and_noisy_aer_budget_accounting():
         assert result["metrics"]["total_shots"] == 128 * (execution["n_evaluations"] + 1)
         assert result["metrics"]["total_shots"] <= 1152
         assert 0 <= execution["raw_feasible_rate"] <= 1
+
+
+def test_time_reserve_retains_measured_result_and_skips_incomplete_diagnostics(monkeypatch):
+    from types import SimpleNamespace
+    from app.optimization import qaoa
+
+    clock = SimpleNamespace(value=0.0)
+    monkeypatch.setattr(
+        qaoa, "time", SimpleNamespace(perf_counter=lambda: clock.value, sleep=__import__("time").sleep)
+    )
+    real_state = qaoa.Statevector.from_instruction
+
+    def evaluate(*args, **kwargs):
+        result = real_state(*args, **kwargs)
+        clock.value += 2.0
+        return result
+
+    monkeypatch.setattr(qaoa.Statevector, "from_instruction", evaluate)
+    real_aer = qaoa.AerSimulator
+
+    def simulator(*args, **kwargs):
+        backend = real_aer(*args, **kwargs)
+        run = backend.run
+
+        def final_sample(*args, **kwargs):
+            clock.value = 9.6
+            return run(*args, **kwargs)
+
+        monkeypatch.setattr(backend, "run", final_sample)
+        return backend
+
+    monkeypatch.setattr(qaoa, "AerSimulator", simulator)
+    model = build_qubo(pool())
+    result = qaoa.solve_qaoa(
+        model, {"backend": "statevector", "seed": 11, "p": 1, "maxiter": 30, "final_shots": 512}, 512, 10
+    )
+    assert 1 <= result["quantum"]["n_evaluations"] < 30
+    assert result["bits"] is not None and model.feasible(result["bits"])
+    assert result["quantum"]["prob_optimal"] is None
+    assert result["metrics"]["optimality_diagnostics_complete"] is False
+    assert sum(result["counts"].values()) == 512
+    assert clock.value < 10
+
+
+def test_ibm_setup_time_is_subtracted_from_solver_budget(monkeypatch):
+    from types import SimpleNamespace
+    from app.optimization import qaoa, ibm
+
+    clock = SimpleNamespace(value=0.0)
+    monkeypatch.setattr(
+        qaoa, "time", SimpleNamespace(perf_counter=lambda: clock.value, sleep=__import__("time").sleep)
+    )
+
+    def provider(*args):
+        clock.value += 3
+        return SimpleNamespace(
+            job_ids=[], circuit_depth=1, two_qubit_gate_count=0, allocated_qubits=1, transpile_ms=0
+        )
+
+    monkeypatch.setattr(ibm, "IBMRunner", provider)
+    captured = {}
+
+    def solve(model, config, shots, seconds, check, runner):
+        captured["seconds"] = seconds
+        return {"quantum": {"timing": {"transpile_ms": 0}}, "metrics": {}}
+
+    monkeypatch.setattr(qaoa, "solve_qaoa", solve)
+    qaoa.solve_configured_qaoa(None, {"backend": "qpu"}, 128, 10, lambda: None, None)
+    assert captured["seconds"] == 7

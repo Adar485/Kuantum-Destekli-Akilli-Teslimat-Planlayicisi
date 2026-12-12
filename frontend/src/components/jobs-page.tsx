@@ -12,6 +12,7 @@ import {
   Play,
   Square,
   X,
+  Trash2,
 } from 'lucide-react';
 import { useApp } from './provider';
 import { Button, Empty, ErrorNote, Modal, PageHeading, Tag } from './ui';
@@ -19,13 +20,24 @@ import { PlanningModal } from './planning-form';
 import { MODE_LABELS, STATUS_LABELS, TERMINAL } from '@/lib/types';
 import { downloadFile, timeLabel } from '@/lib/format';
 export function JobsPage() {
-  const { data, cancelRun, toast } = useApp();
+  const { data, cancelRun, deleteRun, toast } = useApp();
   const params = useSearchParams();
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [selected, setSelected] = useState(params.get('run') ?? ''),
     [planning, setPlanning] = useState(false),
     [cancel, setCancel] = useState(false);
   const run = data.runs.find((r) => r.id === selected) ?? data.runs[0];
   const active = run && !TERMINAL.has(run.status);
+  const diagnostics = run?.diagnostics.filter((d) => d !== 'IMPROVED') ?? [];
+  const diagnosticLabels: Record<string, string> = {
+    NO_FEASIBLE_SELECTION:
+      'Mevcut koşullar ve hesaplama bütçesiyle geçerli bir teslimat planı bulunamadı.',
+    NO_IMPROVEMENT: 'Mevcut plandan daha iyi bir sonuç bulunamadı; yayımlanmış planınız korunuyor.',
+    ORDERS_DEFERRED:
+      'Bazı siparişler ertelendi. Yayımlamadan önce planı ve ertelenen siparişleri kontrol edin.',
+  };
   const tone =
     run?.status === 'COMPLETED'
       ? 'green'
@@ -108,6 +120,34 @@ export function JobsPage() {
                   <strong>{run.config.seconds} sn</strong>
                 </div>
               </div>
+              {run.mode !== 'classical' && run.metrics && (
+                <div className="job-metadata" aria-label="Kuantum hesaplama özeti">
+                  <div>
+                    <span>Kuantum denemesi</span>
+                    <strong>{Number(run.metrics.partition_count ?? 1)}</strong>
+                  </div>
+                  <div>
+                    <span>En fazla mantıksal kübit</span>
+                    <strong>
+                      {Number(run.metrics.max_logical_qubits ?? run.metrics.logical_qubits ?? 0)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>
+                      {run.metrics.shot_accounting_complete === false
+                        ? 'Doğrulanmış atış (kayıt eksik)'
+                        : 'Toplam atış'}
+                    </span>
+                    <strong>{Number(run.metrics.total_shots ?? 0).toLocaleString('tr-TR')}</strong>
+                  </div>
+                  {String(run.metrics.formulation ?? '').startsWith('DECOMPOSED_') && (
+                    <div>
+                      <span>Hesaplama kapsamı</span>
+                      <strong>Parçalı çözüm · küresel optimum garantisi yok</strong>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="job-timeline">
                 {run.events.map((event, i) => (
                   <div
@@ -131,14 +171,14 @@ export function JobsPage() {
                   </div>
                 ))}
               </div>
-              {run.diagnostics.length > 0 && (
+              {diagnostics.length > 0 && (
                 <div className="job-diagnostics">
-                  {run.diagnostics.map((d, i) => (
-                    <ErrorNote key={i}>{d}</ErrorNote>
+                  {diagnostics.map((d, i) => (
+                    <ErrorNote key={i}>{diagnosticLabels[d] ?? d}</ErrorNote>
                   ))}
                 </div>
               )}
-              {run.status === 'COMPLETED' && (
+              {run.status === 'COMPLETED' && run.result && (
                 <div className="job-success">
                   <CircleCheck size={22} />
                   <div>
@@ -146,6 +186,11 @@ export function JobsPage() {
                     <p>Sonuç otomatik yayımlanmadı. Rota ekranından kontrol edebilirsiniz.</p>
                   </div>
                 </div>
+              )}
+              {run.status === 'COMPLETED' && !run.result && (
+                <p className="constraint-note">
+                  Çalıştırma tamamlandı; yeni bir plan taslağı oluşturulmadı.
+                </p>
               )}
               <div className="job-actions">
                 {active ? (
@@ -161,7 +206,19 @@ export function JobsPage() {
                     İş kaydını indir
                   </Button>
                 )}
-                {run.status === 'COMPLETED' && (
+                {!active && (
+                  <Button
+                    variant="danger"
+                    icon={Trash2}
+                    onClick={() => {
+                      setDeleteError('');
+                      setDeleting(true);
+                    }}
+                  >
+                    İşi sil
+                  </Button>
+                )}
+                {run.status === 'COMPLETED' && run.result && (
                   <Link href="/rotalar" className="button button-primary">
                     Planı incele <ArrowRight size={16} />
                   </Link>
@@ -217,6 +274,41 @@ export function JobsPage() {
               }}
             >
               İptal isteği gönder
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {deleting && run && (
+        <Modal
+          title="İş kaydı silinsin mi?"
+          description="Bu iş planlama geçmişinden kaldırılacak."
+          onClose={() => setDeleting(false)}
+        >
+          <div className="modal-body">
+            <p>Yayımlanmış teslimat planınız bu işlemden etkilenmez.</p>
+            {deleteError && <ErrorNote>{deleteError}</ErrorNote>}
+          </div>
+          <div className="modal-footer">
+            <Button variant="secondary" onClick={() => setDeleting(false)}>
+              Vazgeç
+            </Button>
+            <Button
+              variant="danger"
+              loading={deleteBusy}
+              onClick={async () => {
+                setDeleteBusy(true);
+                try {
+                  await deleteRun(run.id);
+                  setDeleting(false);
+                  setSelected('');
+                } catch (error) {
+                  setDeleteError((error as Error).message);
+                } finally {
+                  setDeleteBusy(false);
+                }
+              }}
+            >
+              İşi sil
             </Button>
           </div>
         </Modal>

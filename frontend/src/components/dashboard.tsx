@@ -79,7 +79,7 @@ export function Dashboard() {
         />
         <Stat
           label="Aktif araç"
-          value={`${routes.length} / ${data.vehicles.length}`}
+          value={`${routes.length} / ${data.vehicles.filter((v) => !v.deleted).length}`}
           icon={Truck}
           note="filonuz bugün hazır"
           color="purple"
@@ -103,7 +103,8 @@ export function Dashboard() {
           <DeliveryMap
             orders={orders}
             vehicles={data.vehicles}
-            plan={{ ...data.plan, routes }}
+            plan={data.plan}
+            routes={routes}
             settings={data.settings}
             onOrder={setOrderId}
           />
@@ -218,63 +219,65 @@ export function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {data.vehicles.map((v) => {
-                  const r = routes.find((r) => r.vehicleId === v.id),
-                    load = routeLoad(r, data.orders);
-                  const done =
-                    r?.stops.filter(
-                      (s) => data.orders.find((o) => o.id === s.orderId)?.status === 'delivered',
-                    ).length ?? 0;
-                  return (
-                    <tr key={v.id}>
-                      <td>
-                        <div className="vehicle-cell">
-                          <span
-                            className="vehicle-icon"
-                            style={{ color: v.color, background: v.color + '12' }}
-                          >
-                            <Truck size={19} />
-                          </span>
-                          <span>
-                            <strong>{v.plate}</strong>
-                            <small>{v.driver}</small>
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        {r ? (
-                          <div className="route-progress-label">
-                            <span>
-                              {done}
-                              <span className="muted"> / {r.stops.length} teslimat</span>
+                {data.vehicles
+                  .filter((v) => !v.deleted)
+                  .map((v) => {
+                    const r = routes.find((r) => r.vehicleId === v.id),
+                      load = routeLoad(r, data.orders);
+                    const done =
+                      r?.stops.filter(
+                        (s) => data.orders.find((o) => o.id === s.orderId)?.status === 'delivered',
+                      ).length ?? 0;
+                    return (
+                      <tr key={v.id}>
+                        <td>
+                          <div className="vehicle-cell">
+                            <span
+                              className="vehicle-icon"
+                              style={{ color: v.color, background: v.color + '12' }}
+                            >
+                              <Truck size={19} />
                             </span>
-                            <Progress value={(done / r.stops.length) * 100} color={v.color} />
+                            <span>
+                              <strong>{v.plate}</strong>
+                              <small>{v.driver}</small>
+                            </span>
                           </div>
-                        ) : (
-                          <Tag tone="neutral">Hazır</Tag>
-                        )}
-                      </td>
-                      <td>
-                        <div className="capacity-cell">
-                          <span>
-                            {number(load.kg)} <small>/ {number(v.capacityKg)} kg</small>
-                          </span>
-                          <Progress value={(load.kg / v.capacityKg) * 100} color={v.color} />
-                        </div>
-                      </td>
-                      <td className="nowrap">{r ? km(r.distanceKm) : '—'}</td>
-                      <td>
-                        <Link
-                          href={`/rotalar?vehicle=${v.id}`}
-                          className="table-arrow"
-                          aria-label={`${v.plate} rotasını aç`}
-                        >
-                          <ChevronRight size={17} />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
+                        </td>
+                        <td>
+                          {r ? (
+                            <div className="route-progress-label">
+                              <span>
+                                {done}
+                                <span className="muted"> / {r.stops.length} teslimat</span>
+                              </span>
+                              <Progress value={(done / r.stops.length) * 100} color={v.color} />
+                            </div>
+                          ) : (
+                            <Tag tone="neutral">Hazır</Tag>
+                          )}
+                        </td>
+                        <td>
+                          <div className="capacity-cell">
+                            <span>
+                              {number(load.kg)} <small>/ {number(v.capacityKg)} kg</small>
+                            </span>
+                            <Progress value={(load.kg / v.capacityKg) * 100} color={v.color} />
+                          </div>
+                        </td>
+                        <td className="nowrap">{r ? km(r.distanceKm) : '—'}</td>
+                        <td>
+                          <Link
+                            href={`/rotalar?vehicle=${v.id}`}
+                            className="table-arrow"
+                            aria-label={`${v.plate} rotasını aç`}
+                          >
+                            <ChevronRight size={17} />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
               </tbody>
             </table>
           </div>

@@ -1,3 +1,4 @@
+from app.domain.errors import optimization_error_message
 import json
 from collections import defaultdict
 from sqlalchemy import select
@@ -13,7 +14,8 @@ from app.database.models import (
     Organization,
     User,
 )
-from app.domain.enums import OrderStatus, PlanStatus, Role, SolverMode
+from app.domain.enums import OrderStatus, PlanStatus, Role, SolverMode, RunStatus
+from app.optimization.validation import replan_time
 from .common import iso, today, LOCAL, active, local_datetime
 from datetime import time, timedelta
 
@@ -24,6 +26,8 @@ def location(item):
 
 def order_out(order):
     return {
+        "city": order.city,
+        "district": order.district,
         "id": order.id,
         "external_id": order.external_id,
         "customer_name": order.customer_name,
@@ -198,6 +202,7 @@ def run_out(run):
             "snapshot_hash",
         )
     } | {
+        "error_message": optimization_error_message(run.error_code) if run.error_code else run.error_message,
         "kind": run.kind.value,
         "solver_mode": run.solver_mode.value,
         "status": run.status.value,
@@ -215,6 +220,7 @@ def frontend_order(order):
         "customer": order.customer_name,
         "address": order.address_text,
         "district": order.district or "Belirtilmedi",
+        "city": order.city,
         "lat": float(order.lat),
         "lng": float(order.lng),
         "weightKg": order.weight_g / 1000,
@@ -230,7 +236,7 @@ def frontend_order(order):
     }
 
 
-def frontend_plan(plan, vehicle_id=None):
+def frontend_plan(db, plan, vehicle_id=None, *, source_run=None):
     if not plan:
         return {
             "version": 0,
@@ -241,6 +247,20 @@ def frontend_plan(plan, vehicle_id=None):
             "source": "api",
             "changedAssignments": 0,
         }
+    snapshot = (source_run.snapshot or {}) if source_run is not None else {}
+    if source_run is None and plan.source_run_id:
+        snapshot = db.execute(
+            select(
+                OptimizationRun.snapshot["kind"].astext.label("kind"),
+                OptimizationRun.snapshot["now"].astext.label("now"),
+                OptimizationRun.snapshot["selected_vehicle_ids"].label("selected_vehicle_ids"),
+            ).where(OptimizationRun.id == plan.source_run_id, OptimizationRun.org_id == plan.org_id)
+        ).mappings().one_or_none() or {}
+    replanned_at = replan_time({
+        "kind": snapshot.get("kind"), "now": snapshot.get("now"), "plan_date": plan.plan_date.isoformat()
+    })
+    vehicle_ids = sorted({r.vehicle_id for r in plan.routes}.union(snapshot.get("selected_vehicle_ids") or ()))
+    color_indices = {vid: index for index, vid in enumerate(vehicle_ids)} if len(vehicle_ids) > 1 else {}
     grouped = defaultdict(list)
     for route in sorted(plan.routes, key=lambda r: (r.wave_no, r.start_at)):
         if vehicle_id and route.vehicle_id != vehicle_id:
@@ -248,6 +268,8 @@ def frontend_plan(plan, vehicle_id=None):
         grouped[route.vehicle_id].append(route)
     routes = []
     for vehicle, waves in grouped.items():
+        start_at = min(r.start_at for r in waves)
+        end_at = max(r.end_at for r in waves)
         stops = [
             {
                 "orderId": s.order_id,
@@ -258,18 +280,28 @@ def frontend_plan(plan, vehicle_id=None):
             for s in r.stops
             if s.order_id
         ]
-        routes.append(
-            {
-                "vehicleId": vehicle,
-                "stops": stops,
-                "distanceKm": sum(r.distance_m for r in waves) / 1000,
-                "durationMinutes": sum(r.duration_s for r in waves) / 60,
-            }
-        )
+        route = {
+            "vehicleId": vehicle,
+            "stops": stops,
+            "distanceKm": sum(r.distance_m for r in waves) / 1000,
+            "durationMinutes": sum(r.duration_s for r in waves) / 60,
+            "startAt": iso(start_at),
+            "endAt": iso(end_at),
+        }
+        if vehicle in color_indices:
+            route["vehicleColorIndex"] = color_indices[vehicle]
+        if replanned_at is not None:
+            # The estimate runs to the final depot return, including any wait between upcoming waves.
+            remaining_from = max(start_at, replanned_at)
+            route.update(
+                remainingFrom=iso(remaining_from),
+                remainingDurationMinutes=max(0, (end_at - remaining_from).total_seconds() / 60),
+            )
         if all(r.geometry_json for r in waves):
-            routes[-1]["geometry"] = [
+            route["geometry"] = [
                 coordinate for r in waves for coordinate in json.loads(r.geometry_json)["coordinates"]
             ]
+        routes.append(route)
     return {
         "version": plan.version_no,
         "baseVersion": plan.base_revision,
@@ -279,6 +311,20 @@ def frontend_plan(plan, vehicle_id=None):
         "source": "api",
         "changedAssignments": plan.changed_assignments,
     }
+
+
+def quantum_partition_summaries(metrics):
+    return [
+        {
+            "index": part["index"],
+            "status": part["status"],
+            "order_ids": part["order_ids"],
+            "vehicle_ids": part["vehicle_ids"],
+            "total_shots": part["total_shots"],
+            "n_qubits": part["quantum"]["n_qubits"],
+        }
+        for part in metrics.get("quantum_partitions", [])
+    ]
 
 
 def frontend_run(db, run):
@@ -318,16 +364,25 @@ def frontend_run(db, run):
                     else "SOLVING_CLASSICAL",
                 }.get(e.status.value, e.status.value),
                 "at": iso(e.created_at),
-                "message": e.message,
+                "message": optimization_error_message(run.error_code)
+                if e.status == RunStatus.FAILED and run.error_code
+                else e.message,
             }
             for e in events
         ],
-        "diagnostics": [run.error_message] if run.error_message else ([run.outcome] if run.outcome else []),
+        "diagnostics": [optimization_error_message(run.error_code)]
+        if run.error_code
+        else ([run.error_message] if run.error_message else ([run.outcome] if run.outcome else [])),
         "elapsedSeconds": float(run.timing.get("total_ms", 0)) / 1000,
-        "metrics": run.metrics,
+        "metrics": {key: value for key, value in run.metrics.items() if key != "quantum_partitions"}
+        | (
+            {"partition_summaries": quantum_partition_summaries(run.metrics)}
+            if run.metrics.get("quantum_partitions")
+            else {}
+        ),
     }
     if run.result_plan_version_id:
-        result["result"] = frontend_plan(db.get(PlanVersion, run.result_plan_version_id))
+        result["result"] = frontend_plan(db, db.get(PlanVersion, run.result_plan_version_id), source_run=run)
     return result
 
 
@@ -361,7 +416,7 @@ def frontend_state(db, principal, day=None):
     runs = list(
         db.scalars(
             select(OptimizationRun)
-            .where(OptimizationRun.org_id == org_id)
+            .where(OptimizationRun.org_id == org_id, OptimizationRun.hidden_at.is_(None))
             .order_by(OptimizationRun.created_at.desc())
             .limit(100)
         )
@@ -420,12 +475,13 @@ def frontend_state(db, principal, day=None):
                 "shiftStart": v.shift_start.strftime("%H:%M"),
                 "shiftEnd": v.shift_end.strftime("%H:%M"),
                 "available": v.is_active,
+                "deleted": v.deleted_at is not None,
                 "color": v.color,
             }
             for v in vehicles
         ],
-        "plan": frontend_plan(plan, driver_id),
-        "draft": frontend_plan(draft) if draft else None,
+        "plan": frontend_plan(db, plan, driver_id),
+        "draft": frontend_plan(db, draft) if draft else None,
         "runs": [frontend_run(db, r) for r in runs],
         "activity": [
             {

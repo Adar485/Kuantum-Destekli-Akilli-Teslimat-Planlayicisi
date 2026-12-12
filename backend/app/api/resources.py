@@ -153,7 +153,7 @@ def vehicles(
     db: Session = Depends(get_db),
 ):
     planning(p)
-    conditions = [Vehicle.org_id == p.org_id]
+    conditions = [Vehicle.org_id == p.org_id, Vehicle.deleted_at.is_(None)]
     if is_active is not None:
         conditions.append(Vehicle.is_active == is_active)
     return paginate(
@@ -165,6 +165,8 @@ def save_vehicle(db, p, body, vehicle=None):
     org_lock(db, p.org_id)
     if vehicle:
         db.refresh(vehicle)
+        if vehicle.deleted_at:
+            raise DomainError(404, "NOT_FOUND", "Araç bulunamadı.")
     if isinstance(body, FrontendVehicle):
         values = {
             "code": body.plate.strip(),

@@ -80,3 +80,7 @@ Tarayıcı testleri Microsoft Edge kullanır. Test sırasında API yanıtları y
 ## Kayıt başvurusu inceleme
 
 Kullanıcılar ve roller ekranındaki Kayıt başvuruları paneli, e-postası doğrulanmış talepleri 30 saniyede bir yeniler. Yönetici başvuruyu onaylar veya gerekçeyle reddeder; karar geçmişini filtreleyebilir. Onayda verilecek rol seçilir, sürücü aracı isteğe bağlı atanır. Kayıt ekranı tek işletmeyi otomatik seçer, birden fazla işletme olduğunda seçim ister. Onaylanan kullanıcı tekrar davet edilmeden mevcut şifresiyle giriş yapar.
+
+## Haritadan konum seçimi
+
+Sipariş ve depo formları ortak `LocationField` / `LocationPicker` bileşenini kullanır. Koordinat girişleri yerine harita düğmesi bulunur. Açık adres korunur; adres değişirse seçim yeniden onaylanır. İşaret tıklamayla, sürüklemeyle veya klavyeyle harita merkezi üzerinden seçilir. İç içe modal pencerelerinde Escape ve odak yalnız en üst pencereye aittir. [Kurulum ve API ayrıntıları](MAP_LOCATION_SELECTION.md).

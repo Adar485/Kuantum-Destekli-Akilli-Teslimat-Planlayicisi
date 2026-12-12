@@ -34,12 +34,13 @@ export function OrdersPage() {
     [form, setForm] = useState<Order | 'new' | null>(null),
     [importing, setImporting] = useState(false),
     [cancel, setCancel] = useState<Order | null>(null);
-  const dayOrders = data.orders.filter((o) => o.date === date);
+  const dayOrders = data.orders.filter((o) => o.date === date && o.status !== 'cancelled');
   const filtered = useMemo(
     () =>
       data.orders.filter(
         (o) =>
           o.date === date &&
+          o.status !== 'cancelled' &&
           (tab === 'all' || o.status === tab) &&
           (district === 'all' || o.district === district) &&
           `${o.externalId} ${o.customer} ${o.address} ${o.district}`
@@ -95,7 +96,6 @@ export function OrdersPage() {
               'loaded',
               'deferred',
               'delivered',
-              'cancelled',
               'unserviceable',
             ] as const
           ).map((t) => (
@@ -151,7 +151,7 @@ export function OrdersPage() {
         {filterOpen && (
           <div className="filters-panel">
             <label>
-              Bölge{' '}
+              İlçe{' '}
               <select
                 value={district}
                 onChange={(e) => {
@@ -159,7 +159,7 @@ export function OrdersPage() {
                   setPage(1);
                 }}
               >
-                <option value="all">Tüm bölgeler</option>
+                <option value="all">Tüm ilçeler</option>
                 {[...new Set(dayOrders.map((o) => o.district))].sort().map((d) => (
                   <option key={d}>{d}</option>
                 ))}
@@ -346,7 +346,7 @@ export function OrdersPage() {
       )}
       {cancel && (
         <Modal
-          title="Sipariş iptal edilsin mi"
+          title="Sipariş iptal edilip silinsin mi"
           description={`${cancel.externalId} · ${cancel.customer}`}
           onClose={() => setCancel(null)}
         >

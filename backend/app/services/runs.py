@@ -1,5 +1,5 @@
 import copy
-from datetime import timedelta
+from datetime import time, timedelta
 from sqlalchemy import select, func, or_, and_
 from app.database.models import (
     Experiment,
@@ -14,7 +14,7 @@ from app.database.models import (
     PlanVersion,
 )
 from app.database.base import utcnow
-from app.domain.enums import Role, RunKind, RunStatus, SolverMode, PlanStatus
+from app.domain.enums import OrderStatus, Role, RunKind, RunStatus, SolverMode, PlanStatus
 from app.domain.errors import DomainError
 from app.auth.dependencies import planning, research
 from app.schemas.requests import FrontendRun, QuantumConfig
@@ -23,37 +23,100 @@ from .serialization import order_out, vehicle_out, depot_out, settings_out, rout
 from app.optimization.patches import canonical_hash
 
 
-def snapshot(db, p, day, base=None, kind="INITIAL_PLAN"):
+def snapshot(db, p, day, base=None, kind="INITIAL_PLAN", *, vehicle_ids=None, order_ids=None):
     depot = db.scalar(select(Depot).where(Depot.org_id == p.org_id))
     settings = db.scalar(select(SystemSettings).where(SystemSettings.org_id == p.org_id))
     if not depot or not settings:
         raise DomainError(422, "DEPOT_REQUIRED", "Önce depo ve planlama ayarlarını kaydedin.")
-    start = local_datetime(day, __import__("datetime").time(0))
+    start = local_datetime(day, time(0))
     end = start + timedelta(days=1)
+    has_selection = vehicle_ids is not None or order_ids is not None
+    base_routes = base.routes if base else []
+    base_order_ids = {stop.order_id for route in base_routes for stop in route.stops if stop.order_id}
+    day_orders = and_(Order.window_start >= start, Order.window_start < end)
     orders = db.scalars(
         select(Order)
-        .where(Order.org_id == p.org_id, Order.window_start >= start, Order.window_start < end)
+        .where(
+            Order.org_id == p.org_id,
+            or_(day_orders, Order.id.in_(base_order_ids)) if has_selection and base else day_orders,
+        )
         .order_by(Order.id)
     ).all()
     vehicles = db.scalars(
-        select(Vehicle).where(Vehicle.org_id == p.org_id, Vehicle.is_active.is_(True)).order_by(Vehicle.id)
+        select(Vehicle)
+        .where(Vehicle.org_id == p.org_id, Vehicle.is_active.is_(True), Vehicle.deleted_at.is_(None))
+        .order_by(Vehicle.id)
     ).all()
+    if has_selection:
+        terminal = {OrderStatus.CANCELLED, OrderStatus.DELIVERED, OrderStatus.UNSERVICEABLE}
+        eligible_orders = {o.id for o in orders if o.status not in terminal and start <= o.window_start < end}
+        if order_ids is not None:
+            selected_orders = {str(identity) for identity in order_ids}
+            if not selected_orders <= eligible_orders:
+                raise DomainError(
+                    422,
+                    "ORDER_SELECTION_INVALID",
+                    "Seçilen siparişlerden bazıları bu tarihte planlanamıyor.",
+                )
+        else:
+            selected_orders = eligible_orders
+        protected_ids = set()
+        for route in base_routes:
+            delivery = [s for s in route.stops if s.order_id]
+            last_locked = max((i for i, s in enumerate(delivery) if s.is_locked), default=-1)
+            protected_ids.update(s.order_id for s in delivery[:last_locked + 1])
+        protected_ids.update(o.id for o in orders if o.status in {OrderStatus.LOADED, OrderStatus.DELIVERED})
+        orders = [
+            o
+            for o in orders
+            if o.id in selected_orders
+            or o.id in protected_ids
+        ]
+        eligible_vehicles = {v.id for v in vehicles}
+        required_vehicles = {r.vehicle_id for r in base_routes if any(s.order_id in protected_ids for s in r.stops)} | {
+            o.loaded_vehicle_id for o in orders if o.loaded_vehicle_id
+        }
+        if not required_vehicles <= eligible_vehicles:
+            raise DomainError(
+                409,
+                "BASE_VEHICLE_UNAVAILABLE",
+                "Mevcut rotada veya yüklü siparişte kullanılan bir araç artık planlamaya açık değil.",
+            )
+        if vehicle_ids is not None:
+            selected_vehicles = {str(identity) for identity in vehicle_ids}
+            if not selected_vehicles <= eligible_vehicles:
+                raise DomainError(422, "VEHICLE_SELECTION_INVALID", "Seçilen araçlardan bazıları kullanılamıyor.")
+            vehicles = [v for v in vehicles if v.id in selected_vehicles or v.id in required_vehicles]
     if not vehicles or not orders:
         raise DomainError(
-            422, "PLANNING_DATA_REQUIRED", "Planlama için sipariş ve kullanılabilir araç gerekli."
+            422,
+            "PLANNING_DATA_REQUIRED",
+            "Planlama için sipariş ve kullanılabilir araç gerekli.",
         )
     if any(not o.location_verified for o in orders if o.status.value not in {"CANCELLED", "UNSERVICEABLE"}):
         raise DomainError(422, "LOCATION_NOT_VERIFIED", "Sipariş koordinatlarını önce doğrulayın.")
+    base_event = Event.base_plan_version_id == base.id if base else False
+    order_event = Event.payload["order_id"].astext.in_([o.id for o in orders])
+    day_request = and_(Event.occurred_at >= start, Event.occurred_at < end, Event.type == "PLAN_REQUESTED")
+    if has_selection:
+        event_scope = or_(
+            order_event,
+            and_(
+                base_event,
+                Event.payload["order_id"].astext.is_(None),
+                Event.payload["vehicle_id"].astext.in_([v.id for v in vehicles]),
+            ),
+            and_(Event.type == "PLAN_REQUESTED", base_event),
+            and_(day_request, Event.base_plan_version_id.is_(None)),
+        )
+    else:
+        event_scope = or_(base_event, order_event, day_request)
     events = db.scalars(
         select(Event)
         .where(
             Event.org_id == p.org_id,
             Event.handled_run_id.is_(None),
-            or_(
-                Event.base_plan_version_id == base.id if base else False,
-                Event.payload["order_id"].astext.in_([o.id for o in orders]),
-                and_(Event.occurred_at >= start, Event.occurred_at < end, Event.type == "PLAN_REQUESTED"),
-            ),
+            event_scope,
         )
         .order_by(Event.sequence)
     ).all()
@@ -65,14 +128,23 @@ def snapshot(db, p, day, base=None, kind="INITIAL_PLAN"):
             delays[vid] = delays.get(vid, 0) + int(event.payload["delay_s"])
             broken.add(vid)
         elif event.type == "CANCEL_ORDER" and base:
-            for route in base.routes:
+            for route in base_routes:
                 if any(s.order_id == event.payload["order_id"] for s in route.stops):
                     broken.add(route.vehicle_id)
-    routes = [route_out(db, r) for r in base.routes] if base else []
+    routes = [route_out(db, r) for r in base_routes]
+    selection_changed = False
+    if has_selection and base:
+        kept_orders = {o.id for o in orders}
+        kept_vehicles = {v.id for v in vehicles}
+        selection_changed = not base_order_ids <= kept_orders or any(r.vehicle_id not in kept_vehicles for r in base_routes)
+        routes = [r for r in routes if r["vehicle_id"] in kept_vehicles]
+        for route in routes:
+            route["stops"] = [s for s in route["stops"] if not s["order_id"] or s["order_id"] in kept_orders]
+        routes = [r for r in routes if any(s["order_id"] for s in r["stops"])]
     for route in routes:
         for stop in route["stops"]:
             stop.pop("order", None)
-    return {
+    source = {
         "plan_date": str(day),
         "now": iso(utcnow()),
         "kind": kind,
@@ -93,7 +165,11 @@ def snapshot(db, p, day, base=None, kind="INITIAL_PLAN"):
         "event_ids": [e.id for e in events],
         "delays": delays,
         "broken_vehicles": sorted(broken),
+        "selection_changed": selection_changed,
     }
+    if vehicle_ids is not None:
+        source["selected_vehicle_ids"] = [v.id for v in vehicles]
+    return source
 
 
 def quota(db, p):
@@ -107,14 +183,22 @@ def quota(db, p):
                 [
                     s
                     for s in RunStatus
-                    if s not in {RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.STALE, RunStatus.CANCELLED}
+                    if s
+                    not in {
+                        RunStatus.COMPLETED,
+                        RunStatus.FAILED,
+                        RunStatus.STALE,
+                        RunStatus.CANCELLED,
+                    }
                 ]
             ),
         )
     )
     if count >= 3:
         raise DomainError(
-            429, "RUN_QUOTA_EXCEEDED", "Önce devam eden çalıştırmaları tamamlayın veya iptal edin."
+            429,
+            "RUN_QUOTA_EXCEEDED",
+            "Önce devam eden çalıştırmaları tamamlayın veya iptal edin.",
         )
 
 
@@ -133,9 +217,14 @@ def validate_quantum(config, settings, compute=None):
             or not find_spec("qiskit_ibm_runtime")
         ):
             raise DomainError(
-                503, "QPU_NOT_ENABLED", "Gerçek cihaz yapılandırılmamış. Aer simülatörünü seçin."
+                503,
+                "QPU_NOT_ENABLED",
+                "Gerçek cihaz yapılandırılmamış. Aer simülatörünü seçin.",
             )
-    cap = min(settings.max_total_shots, compute.max_total_shots if compute else settings.max_total_shots)
+    cap = min(
+        settings.max_total_shots,
+        compute.max_total_shots if compute else settings.max_total_shots,
+    )
     required = config.final_shots + (
         config.shots * config.maxiter * config.restarts if config.backend != "statevector" else 0
     )
@@ -164,19 +253,21 @@ def create_run(db, p, body, frontend=False):
         if body.base_plan_version != (
             base.version_no if base else 0
         ) or body.snapshot_id != "revision-" + str(org.revision):
-            raise DomainError(409, "VERSION_CONFLICT", "Veriler güncellendi. Çalışma alanını yenileyin.")
+            raise DomainError(
+                409,
+                "VERSION_CONFLICT",
+                "Veriler güncellendi. Çalışma alanını yenileyin.",
+            )
         kind = RunKind.REPLAN if base else RunKind.INITIAL_PLAN
         mode = SolverMode.EXACT if base else SolverMode.PYVRP
         config = None
         if body.solver_mode != "classical":
-            if not base:
-                raise DomainError(
-                    422, "INITIAL_PLAN_CLASSICAL", "Önce klasik başlangıç planını oluşturup yayımlayın."
-                )
             mode = SolverMode.QAOA
-            backend = {"qaoa_statevector": "statevector", "qaoa_noisy_simulator": "noisy", "qpu": "qpu"}[
-                body.solver_mode
-            ]
+            backend = {
+                "qaoa_statevector": "statevector",
+                "qaoa_noisy_simulator": "noisy",
+                "qpu": "qpu",
+            }[body.solver_mode]
             maximum = min(settings.max_total_shots, body.compute_budget.max_total_shots)
             evals = min(30, (maximum - 4096) // 1024)
             if backend != "statevector" and evals < 8:
@@ -186,26 +277,13 @@ def create_run(db, p, body, frontend=False):
                     "Atış bütçesi en az sekiz değerlendirme ve son örneklemeyi karşılamalı.",
                 )
             config = QuantumConfig(
-                backend=backend, p=body.qaoa.p, warm_start=body.qaoa.warm_start, maxiter=max(8, evals)
+                backend=backend,
+                p=body.qaoa.p,
+                warm_start=body.qaoa.warm_start,
+                maxiter=max(8, evals),
             )
             validate_quantum(config, settings, body.compute_budget)
         budget = body.stability.max_changed_existing_assignments
-        trigger = db.scalar(
-            select(Event)
-            .where(Event.org_id == p.org_id, Event.handled_run_id.is_(None))
-            .order_by(Event.sequence.desc())
-        )
-        if base and not trigger:
-            trigger = Event(
-                org_id=p.org_id,
-                type="PLAN_REQUESTED",
-                payload={},
-                occurred_at=utcnow(),
-                base_plan_version_id=base.id,
-                created_by=p.user.id,
-            )
-            db.add(trigger)
-            db.flush()
         front = {
             "purpose": "planning",
             "mode": body.solver_mode,
@@ -233,8 +311,45 @@ def create_run(db, p, body, frontend=False):
         trigger = scoped(db, Event, body.trigger_event_id, p.org_id) if body.trigger_event_id else None
         validate_quantum(config, settings)
     if kind == RunKind.INITIAL_PLAN and active(db, p.org_id, day):
-        raise DomainError(409, "ACTIVE_PLAN_EXISTS", "Bu gün için aktif plan var. Yeniden planlama kullanın.")
-    source = snapshot(db, p, day, base, kind.value)
+        raise DomainError(
+            409,
+            "ACTIVE_PLAN_EXISTS",
+            "Bu gün için aktif plan var. Yeniden planlama kullanın.",
+        )
+    has_selection = body.vehicle_ids is not None or body.order_ids is not None
+    source = snapshot(db, p, day, base, kind.value, vehicle_ids=body.vehicle_ids, order_ids=body.order_ids)
+    if front is not None:
+        trigger_query = select(Event).where(Event.org_id == p.org_id, Event.handled_run_id.is_(None))
+        if has_selection:
+            trigger_query = trigger_query.where(Event.id.in_(source["event_ids"]))
+        trigger = db.scalar(trigger_query.order_by(Event.sequence.desc()).limit(1))
+        if base and not trigger:
+            trigger = Event(
+                org_id=p.org_id,
+                type="PLAN_REQUESTED",
+                payload={},
+                occurred_at=utcnow(),
+                base_plan_version_id=base.id,
+                created_by=p.user.id,
+            )
+            db.add(trigger)
+            db.flush()
+            source["event_ids"].append(trigger.id)
+    elif has_selection and trigger and trigger.id not in source["event_ids"]:
+        raise DomainError(422, "TRIGGER_OUT_OF_SCOPE", "Planlama olayı seçilen araç ve siparişlere ait değil.")
+    if kind == RunKind.INITIAL_PLAN and mode == SolverMode.QAOA:
+        from app.optimization.initial_planning import preflight_initial
+
+        try:
+            preflight_initial(source, front["qubits"] if front else settings.max_qubits)
+        except ValueError as exc:
+            code = str(exc)
+            message = (
+                "Siparişlerden en az biri hiçbir aktif aracın ağırlık/hacim kapasitesine sığmıyor."
+                if code == "INITIAL_ORDER_CAPACITY"
+                else "İlk kuantum planı için sipariş, aktif araç ve en az bir mantıksal kübit gerekli."
+            )
+            raise DomainError(422, code, message)
     run = OptimizationRun(
         org_id=p.org_id,
         kind=kind,
@@ -260,7 +375,10 @@ def create_run(db, p, body, frontend=False):
     db.flush()
     db.add(
         RunEvent(
-            org_id=p.org_id, run_id=run.id, status=RunStatus.QUEUED, message="Çalıştırma kuyruğa alındı."
+            org_id=p.org_id,
+            run_id=run.id,
+            status=RunStatus.QUEUED,
+            message="Çalıştırma kuyruğa alındı.",
         )
     )
     audit(db, p, "RUN_CREATED", "optimization_runs", run.id)
@@ -269,6 +387,8 @@ def create_run(db, p, body, frontend=False):
 
 def get_run(db, p, identity, experiment_only=False):
     run = scoped(db, OptimizationRun, identity, p.org_id)
+    if run.hidden_at:
+        raise DomainError(404, "NOT_FOUND", "Çalıştırma bulunamadı.")
     if p.role != Role.ADMIN:
         raise DomainError(403, "FORBIDDEN", "Çalıştırmaya erişiminiz yok.")
     if experiment_only and not (run.dataset_id or run.experiment_id):
@@ -292,7 +412,12 @@ def cancel(db, p, run):
     run.status = RunStatus.CANCELLED
     run.finished_at = utcnow()
     db.add(
-        RunEvent(org_id=p.org_id, run_id=run.id, status=RunStatus.CANCELLED, message="Kullanıcı iptal etti.")
+        RunEvent(
+            org_id=p.org_id,
+            run_id=run.id,
+            status=RunStatus.CANCELLED,
+            message="Kullanıcı iptal etti.",
+        )
     )
     audit(db, p, "RUN_CANCELLED", "optimization_runs", run.id)
     if run.experiment_id:
@@ -304,7 +429,13 @@ def cancel(db, p, run):
             )
         )
         if all(
-            status in {RunStatus.COMPLETED, RunStatus.CANCELLED, RunStatus.STALE, RunStatus.FAILED}
+            status
+            in {
+                RunStatus.COMPLETED,
+                RunStatus.CANCELLED,
+                RunStatus.STALE,
+                RunStatus.FAILED,
+            }
             for status in statuses
         ):
             experiment.status = "FAILED"
@@ -322,12 +453,17 @@ def create_experiment_run(db, p, body):
     mode = SolverMode.EXACT
     if body.solver_mode != "classical":
         mode = SolverMode.QAOA
-        backend = {"qaoa_statevector": "statevector", "qaoa_noisy_simulator": "noisy", "qpu": "qpu"}[
-            body.solver_mode
-        ]
+        backend = {
+            "qaoa_statevector": "statevector",
+            "qaoa_noisy_simulator": "noisy",
+            "qpu": "qpu",
+        }[body.solver_mode]
         evals = min(30, (body.compute_budget.max_total_shots - 4096) // 1024)
         config = QuantumConfig(
-            backend=backend, p=body.qaoa.p, warm_start=body.qaoa.warm_start, maxiter=max(8, evals)
+            backend=backend,
+            p=body.qaoa.p,
+            warm_start=body.qaoa.warm_start,
+            maxiter=max(8, evals),
         )
         validate_quantum(config, settings, body.compute_budget)
     source = copy.deepcopy(dataset.snapshot)
@@ -365,5 +501,12 @@ def create_experiment_run(db, p, body):
     )
     db.add(run)
     db.flush()
-    db.add(RunEvent(org_id=p.org_id, run_id=run.id, status=RunStatus.QUEUED, message="Deney kuyruğa alındı."))
+    db.add(
+        RunEvent(
+            org_id=p.org_id,
+            run_id=run.id,
+            status=RunStatus.QUEUED,
+            message="Deney kuyruğa alındı.",
+        )
+    )
     return run

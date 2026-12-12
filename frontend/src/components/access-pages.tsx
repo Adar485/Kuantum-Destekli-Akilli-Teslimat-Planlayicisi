@@ -515,6 +515,7 @@ export function ProfilePage() {
             </Button>
           </form>
         </section>
+        <ChangePasswordForm />
         <section className="card profile-access">
           <Icon size={25} />
           <h2>{ROLE_LABELS[user.role]}</h2>
@@ -631,5 +632,68 @@ export function VerifyEmailPage() {
         Giriş ekranına dön
       </Link>
     </AuthLayout>
+  );
+}
+
+function ChangePasswordForm() {
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setError('');
+    setSaved(false);
+    if (data.get('new_password') !== data.get('confirm_password')) {
+      setError('Yeni şifreler eşleşmiyor.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiRequest('/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          current_password: data.get('current_password'),
+          new_password: data.get('new_password'),
+        }),
+      });
+      form.reset();
+      setSaved(true);
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="card profile-card">
+      <h2>Şifremi değiştir</h2>
+      <p>Yeni şifreniz en az 12 karakter olmalı.</p>
+      <form onSubmit={submit}>
+        <PasswordField
+          label="Mevcut şifre"
+          name="current_password"
+          autoComplete="current-password"
+        />
+        <PasswordField
+          label="Yeni şifre"
+          name="new_password"
+          autoComplete="new-password"
+          newPassword
+        />
+        <PasswordField
+          label="Yeni şifre tekrar"
+          name="confirm_password"
+          autoComplete="new-password"
+          newPassword
+        />
+        {error && <ErrorNote>{error}</ErrorNote>}
+        {saved && <p role="status">Şifreniz değiştirildi. Diğer oturumlarınız kapatıldı.</p>}
+        <Button type="submit" loading={busy}>
+          Şifremi değiştir
+        </Button>
+      </form>
+    </section>
   );
 }

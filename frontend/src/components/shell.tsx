@@ -268,7 +268,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 <span className="live-dot" />
                 {user?.orgName}
                 <span className="context-dot">·</span>
-                <span className="context-location">İstanbul Anadolu Yakası</span>
+                <span className="context-location">
+                  {data.settings.depotName || 'Dağıtım merkezi tanımlanmadı'}
+                </span>
               </div>
               <label className="date-picker">
                 <CalendarDays size={15} />

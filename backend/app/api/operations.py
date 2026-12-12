@@ -37,7 +37,7 @@ def list_orders(
     db: Session = Depends(get_db),
 ):
     planning(p)
-    conditions = [Order.org_id == p.org_id]
+    conditions = [Order.org_id == p.org_id, Order.status != OrderStatus.CANCELLED]
     if status:
         conditions.append(Order.status.in_(status))
     if q:
@@ -79,7 +79,10 @@ def create_order(
 @router.get("/orders/{identity}", response_model=OrderOut, response_model_exclude_unset=True)
 def get_order(identity: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     planning(p)
-    return order_out(scoped(db, Order, identity, p.org_id))
+    order = scoped(db, Order, identity, p.org_id)
+    if order.status == OrderStatus.CANCELLED:
+        raise DomainError(404, "NOT_FOUND", "Sipariş bulunamadı.")
+    return order_out(order)
 
 
 @router.patch("/orders/{identity}", response_model=OrderOut, response_model_exclude_unset=True)

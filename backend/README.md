@@ -111,8 +111,8 @@ Doğrulama ve sıfırlama bağlantıları tek kullanımlıdır; veri tabanında 
 ## 6. İş akışı
 
 1. Ayarlardan işletme/depo konumunu girin.
-2. Filo ve siparişleri oluşturun; koordinatları doğrulayın.
-3. İlk planı klasik kipte üretin. PyVRP ağırlık, hacim, zaman penceresi, vardiya ve depoda tekrar yükleme dalgalarını değerlendirir.
+2. Filo ve siparişleri oluşturun; depo ve teslimat noktalarını haritadan seçip onaylayın.
+3. İlk plan için klasik veya QAOA kipini seçin. PyVRP depoda tekrar yükleme dalgalarını destekler. QAOA araç ve durak sırasını arar; büyük girdiler ortak bütçe altında alt problemlere ayrılır ve gerektiğinde yeniden yükleme dalgaları oluşturulur; klasik başlangıç planı zorunlu değildir. Ayrıntılar: [İlk kuantum planı](../docs/INITIAL_QUANTUM.md).
 4. Doğrulanan taslağı yayımlayın.
 5. Gün içindeki yeni sipariş, iptal ve gecikmeler için yeniden planlama başlatın.
 6. QUBO adayları seçilir; sonuç bağımsız doğrulanır. Veriler değişmişse sonuç STALE olur.
@@ -167,3 +167,11 @@ Yalnız ADMIN ve DRIVER kullanılır. Yönetici operasyon, planlama, yayımlama,
 Mevcut kurulumda backend klasöründe `py -3.10 -m app.cli migrate` çalıştırılır veya AUTO_MIGRATE açıkken API yeniden başlatılır. `0004_two_roles` eski planlama/araştırma rollerini ADMIN yapar, hesap etkinlik durumlarını korur ve publish_permission alanını kaldırır. Veritabanını yeniden oluşturmayın. Kod güncellemesinden sonra API ve worker süreçlerini yeniden başlatın. Yetkisi değişen hesaplar yeniden giriş yapmalıdır. Ayrıntılar: [rol akışları](../docs/ROLES_AND_AUTH.md).
 
 0005_registration_requests, başvuruları ve onay/red geçmişini saklayan 27. uygulama tablosunu ekler. Doğrulanmış mevcut pasif hesaplar, tek uygun işletme varsa bekleyen başvuruya taşınır; otomatik onaylanmaz.
+
+## Harita ve adres arama
+
+`GEOAPIFY_API_KEY` backend `.env` dosyasında tutulur. Anahtarı frontend’e veya Git’e eklemeyin. Adres arama ve ters adres arama uçları yönetici oturumu gerektirir. Harita seçimi mevcut PostGIS alanlarını kullanır; yeni migration gerekmez. Ayrıntılar: [harita seçimi](../docs/MAP_LOCATION_SELECTION.md).
+
+## Harita yüklenirken QueuePool hatası
+
+Harita ve adres araması kimlik doğrulamasından sonra DB bağlantısını serbest bırakır; Geoapify ağ beklemeleri bağlantı havuzunu işgal etmez. SSE olay akışı da veriyi göndermeden önce okuma oturumunu kapatır. Bu düzeltmeden sonra API yeniden başlatılmalıdır; .env değişikliği veya migration gerekmez. Tek bağlantılı havuzla eşzamanlı harita istekleri test_connection_lifecycle.py içinde doğrulanır.

@@ -2,15 +2,23 @@ from app.schemas.responses import CsrfOut, UserOut, SessionOut, MessageOut, Fron
 from datetime import timedelta
 import hmac
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import select
+from sqlalchemy import select, update, func
 from sqlalchemy.orm import Session
 from app.database.session import get_db
-from app.database.models import User, Membership, LoginAttempt
+from app.database.models import User, Membership, LoginAttempt, AuthSession, ActionToken
 from app.database.base import utcnow
 from app.domain.errors import DomainError
-from app.schemas.requests import Login, Registration, EmailRequest, ResetPassword, TokenRequest, ProfilePatch
+from app.schemas.requests import (
+    Login,
+    Registration,
+    EmailRequest,
+    ResetPassword,
+    TokenRequest,
+    ProfilePatch,
+    ChangePassword,
+)
 from app.auth.dependencies import Principal, get_principal
-from app.auth.security import csrf, valid_csrf, digest, password_hash, session_jwt
+from app.auth.security import csrf, valid_csrf, digest, password_hash, session_jwt, verify_password
 from app.services import auth as service
 from app.services import registrations
 from app.schemas.responses import RegistrationOrganizationOut
@@ -191,3 +199,46 @@ def reset_password(body: ResetPassword, request: Request, db: Session = Depends(
     service.revoke_sessions(db, user.id)
     db.commit()
     return {"status": "updated"}
+
+
+@router.post("/change-password", response_model=MessageOut)
+def change_password(
+    body: ChangePassword, p: Principal = Depends(get_principal), db: Session = Depends(get_db)
+):
+    user = db.scalar(select(User).where(User.id == p.user.id).with_for_update())
+    identity = digest("password-change:" + user.id)
+    failures = db.scalar(
+        select(func.count())
+        .select_from(LoginAttempt)
+        .where(
+            LoginAttempt.key_hash == identity,
+            LoginAttempt.succeeded.is_(False),
+            LoginAttempt.created_at > utcnow() - timedelta(minutes=5),
+        )
+    )
+    if failures >= 5:
+        raise DomainError(
+            429, "PASSWORD_CHANGE_RATE_LIMIT", "Çok fazla deneme yapıldı. 5 dakika sonra tekrar deneyin."
+        )
+    if not verify_password(user.password_hash, body.current_password):
+        db.add(LoginAttempt(key_hash=identity, succeeded=False))
+        db.commit()
+        raise DomainError(400, "INVALID_CURRENT_PASSWORD", "Mevcut şifreniz doğru değil.")
+    if body.current_password == body.new_password:
+        raise DomainError(422, "PASSWORD_UNCHANGED", "Yeni şifreniz mevcut şifrenizden farklı olmalı.")
+    user.password_hash = password_hash(body.new_password)
+    db.execute(
+        update(AuthSession)
+        .where(
+            AuthSession.user_id == user.id, AuthSession.id != p.session.id, AuthSession.revoked_at.is_(None)
+        )
+        .values(revoked_at=utcnow())
+    )
+    db.execute(
+        update(ActionToken)
+        .where(ActionToken.user_id == user.id, ActionToken.used_at.is_(None))
+        .values(used_at=utcnow())
+    )
+    audit(db, p, "PASSWORD_CHANGED", "users", user.id)
+    db.commit()
+    return {"status": "password_changed"}

@@ -174,6 +174,7 @@ Uygulama tabloları: 27. Kimlikler UUID, coğrafi alanlar WGS84 geography türü
 | Alan | Tür | Boş olabilir | İlişki |
 |---|---|---|---|
 | kind | VARCHAR(12) | Hayır |  |
+| hidden_at | DATETIME | Evet |  |
 | solver_mode | VARCHAR(19) | Hayır |  |
 | status | VARCHAR(18) | Hayır |  |
 | outcome | VARCHAR | Evet |  |
@@ -209,6 +210,7 @@ Uygulama tabloları: 27. Kimlikler UUID, coğrafi alanlar WGS84 geography türü
 | customer_name | TEXT | Hayır |  |
 | address_text | TEXT | Hayır |  |
 | district | TEXT | Hayır |  |
+| city | TEXT | Hayır |  |
 | weight_g | INTEGER | Hayır |  |
 | volume_cm3 | INTEGER | Hayır |  |
 | service_time_s | INTEGER | Hayır |  |
@@ -427,6 +429,7 @@ Uygulama tabloları: 27. Kimlikler UUID, coğrafi alanlar WGS84 geography türü
 | code | VARCHAR(64) | Hayır |  |
 | name | TEXT | Hayır |  |
 | driver_name | TEXT | Hayır |  |
+| deleted_at | DATETIME | Evet |  |
 | driver_user_id | UUID | Evet | memberships.user_id, users.id |
 | capacity_weight_g | INTEGER | Hayır |  |
 | capacity_volume_cm3 | INTEGER | Hayır |  |

@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 from typing import Any, Generic, Literal, TypeVar
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from app.domain.enums import Role, OrderStatus, PlanStatus, RunKind, RunStatus, SolverMode
 from .requests import Location, QuantumConfig
 
@@ -120,6 +120,8 @@ class SettingsOut(Output):
 
 
 class OrderOut(Output):
+    city: str = ""
+    district: str = ""
     id: str
     external_id: str
     customer_name: str
@@ -239,6 +241,15 @@ class PatchOut(Output):
 
 
 class QuantumOut(Output):
+    execution_scope: Literal["SINGLE_PROBLEM", "LAST_PARTITION"] = "SINGLE_PROBLEM"
+    partition_count: int = 1
+    partition_index: int = 1
+    representative_status: str | None = None
+    total_shots_all_partitions: int | None = None
+    known_shots_all_partitions: int = 0
+    shot_accounting_complete: bool = True
+    provider_job_id: str | None = None
+    partition_summaries: list[dict[str, Any]] = Field(default_factory=list)
     id: str
     run_id: str
     backend: str
@@ -321,9 +332,14 @@ class FrontStop(Output):
 
 class FrontRoute(Output):
     vehicleId: str
+    vehicleColorIndex: int | None = None
     stops: list[FrontStop]
     distanceKm: float
     durationMinutes: float
+    startAt: datetime | None = None
+    endAt: datetime | None = None
+    remainingFrom: datetime | None = None
+    remainingDurationMinutes: float | None = None
     geometry: list[tuple[float, float]] | None = None
 
 
@@ -371,6 +387,7 @@ class FrontRun(Output):
 
 
 class FrontOrder(Output):
+    city: str = ""
     id: str
     externalId: str
     customer: str
@@ -391,6 +408,7 @@ class FrontOrder(Output):
 
 
 class FrontVehicle(Output):
+    deleted: bool = False
     id: str
     plate: str
     name: str

@@ -1,9 +1,10 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
-import { Check, Database, Download, ShieldCheck } from 'lucide-react';
+import { Check, Download } from 'lucide-react';
 import { useApp } from './provider';
-import { Button, CardHeading, ErrorNote, Field, PageHeading, Tag } from './ui';
+import { LocationField, type SelectedLocation } from './location-picker';
+import { Button, CardHeading, ErrorNote, Field, PageHeading } from './ui';
 import { downloadFile } from '@/lib/format';
 const schema = z.object({
   organization: z.string().trim().min(2).max(100),
@@ -19,18 +20,25 @@ export function SettingsPage() {
   const { data, saveSettings, toast } = useApp();
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  const [depotAddress, setDepotAddress] = useState(data.settings.depotAddress);
+  const [depotLocation, setDepotLocation] = useState<SelectedLocation | null>(
+    data.settings.depotName && data.settings.depotAddress
+      ? { lat: data.settings.depotLat, lng: data.settings.depotLng }
+      : null,
+  );
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true);
     setError('');
     try {
+      if (!depotLocation) throw new Error('Depo noktasını haritadan seçip onaylayın.');
       const parsed = schema.safeParse({
         organization: f.get('organization'),
         depotName: f.get('depotName'),
         depotAddress: f.get('depotAddress'),
-        depotLat: Number(f.get('depotLat')),
-        depotLng: Number(f.get('depotLng')),
+        depotLat: depotLocation.lat,
+        depotLng: depotLocation.lng,
         defaultBudget: Number(f.get('defaultBudget')),
         defaultMode: f.get('defaultMode'),
         notifications: f.get('notifications') === 'on',
@@ -92,33 +100,26 @@ export function SettingsPage() {
                     required
                     minLength={5}
                     maxLength={250}
-                    defaultValue={data.settings.depotAddress}
+                    value={depotAddress}
+                    onChange={(e) => {
+                      setDepotAddress(e.target.value);
+                      setDepotLocation(null);
+                    }}
                     rows={2}
                   />
                 </Field>
               </div>
-              <Field label="Depo enlemi">
-                <input
-                  name="depotLat"
-                  required
-                  type="number"
-                  step="any"
-                  min={-90}
-                  max={90}
-                  defaultValue={data.settings.depotLat}
-                />
-              </Field>
-              <Field label="Depo boylamı">
-                <input
-                  name="depotLng"
-                  required
-                  type="number"
-                  step="any"
-                  min={-180}
-                  max={180}
-                  defaultValue={data.settings.depotLng}
-                />
-              </Field>
+              <LocationField
+                title="Depoyu haritadan seç"
+                address={depotAddress}
+                value={depotLocation}
+                center={
+                  data.settings.depotName
+                    ? { lat: data.settings.depotLat, lng: data.settings.depotLng }
+                    : undefined
+                }
+                onChange={setDepotLocation}
+              />
             </div>
           </section>
           <section className="card settings-card">
@@ -165,39 +166,6 @@ export function SettingsPage() {
           </div>
         </form>
         <div>
-          <section className="card connection-card">
-            <span className="connection-icon">
-              <Database size={25} />
-            </span>
-            <h2>Veri bağlantısı</h2>
-            <Tag tone="green">API</Tag>
-            <p>
-              Veriler işletmenizin çalışma alanından alınır. Hesap ve kaynak erişimi sunucu
-              tarafından doğrulanır.
-            </p>
-            <dl>
-              <div>
-                <dt>Arayüz</dt>
-                <dd>Next.js · TypeScript</dd>
-              </div>
-              <div>
-                <dt>Harita</dt>
-                <dd>MapLibre / Şema</dd>
-              </div>
-              <div>
-                <dt>Saat dilimi</dt>
-                <dd>Europe/Istanbul</dd>
-              </div>
-              <div>
-                <dt>Birimler</dt>
-                <dd>kg · m³ · km</dd>
-              </div>
-            </dl>
-            <div className="connection-note">
-              <ShieldCheck size={15} />
-              Oturum ve rol yetkileri hesabınıza bağlıdır.
-            </div>
-          </section>
           <section className="card data-tools">
             <h2>Çalışma alanı verileri</h2>
             <p>Erişim yetkiniz olan çalışma alanı verilerini dosya olarak indirin.</p>

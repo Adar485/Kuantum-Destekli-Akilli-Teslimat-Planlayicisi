@@ -23,6 +23,19 @@ def stamp(value):
     return value.isoformat()
 
 
+def replan_time(snapshot):
+    now = dt(snapshot.get("now")) if snapshot.get("kind") == "REPLAN" else None
+    if now is not None and now.astimezone(LOCAL).date().isoformat() == snapshot["plan_date"]:
+        return now
+    return None
+
+
+def vehicle_available_at(snapshot, vehicle):
+    opening = max(at(snapshot, vehicle["shift_start"]), at(snapshot, snapshot["depot"]["open_time"]))
+    now = replan_time(snapshot)
+    return max(opening, now) if now is not None else opening
+
+
 def assignment_map(routes):
     return {s["order_id"]: r["vehicle_id"] for r in routes for s in r["stops"] if s.get("order_id")}
 
@@ -44,21 +57,28 @@ def build_routes(snapshot, assignments):
     depot = snapshot["depot"]
     matrix = snapshot["matrix"]
     base = {(r["vehicle_id"], r["wave_no"]): r for r in snapshot.get("base_routes", [])}
+    replan = snapshot.get("kind") == "REPLAN"
+    now = replan_time(snapshot)
     routes = []
     for vehicle_id, waves in assignments.items():
         vehicle = vehicles[vehicle_id]
-        available = max(at(snapshot, vehicle["shift_start"]), at(snapshot, depot["open_time"]))
+        available = vehicle_available_at(snapshot, vehicle)
+        delay = timedelta(seconds=snapshot.get("delays", {}).get(vehicle_id, 0))
         for wave_no, identities in enumerate(waves, 1):
             identities = [i for i in identities if orders[i]["status"] != "CANCELLED"]
             if not identities:
                 continue
             previous = base.get((vehicle_id, wave_no))
             by_order = {s["order_id"]: s for s in previous["stops"] if s.get("order_id")} if previous else {}
-            departed = any(orders[i].get("loaded_vehicle_id") == vehicle_id for i in identities)
+            started = previous and any(
+                orders[i].get("loaded_vehicle_id") == vehicle_id or orders[i]["status"] == "DELIVERED"
+                for i in identities
+                if i in by_order
+            )
             ready = max(
                 [dt(orders[i]["ready_at"]) for i in identities if orders[i].get("ready_at")] + [available]
             )
-            start = dt(previous["start_at"]) if previous and departed else max(available, ready)
+            start = dt(previous["start_at"]) if started else ready
             cursor = start + timedelta(seconds=depot["loading_time_s"])
             weight = sum(orders[i]["weight_g"] for i in identities)
             volume = sum(orders[i]["volume_cm3"] for i in identities)
@@ -95,10 +115,9 @@ def build_routes(snapshot, assignments):
                         dt(stop["departure_at"]), dt(stop.get("delivered_at") or stop["departure_at"])
                     )
                 else:
-                    if not resumed and previous and snapshot.get("kind") == "REPLAN":
-                        cursor = max(cursor, dt(snapshot["now"])) + timedelta(
-                            seconds=snapshot.get("delays", {}).get(vehicle_id, 0)
-                        )
+                    if replan and not resumed:
+                        cursor = (max(cursor, now) if now is not None else cursor) + delay
+                        delay = timedelta()
                         resumed = True
                     arrival = cursor + timedelta(seconds=matrix["durations_s"][current][index])
                     service = max(arrival, dt(order["window_start"]))
@@ -155,7 +174,7 @@ def build_routes(snapshot, assignments):
                     "stops": stops,
                 }
             )
-            available = cursor
+            available = max(available, cursor)
     return routes
 
 

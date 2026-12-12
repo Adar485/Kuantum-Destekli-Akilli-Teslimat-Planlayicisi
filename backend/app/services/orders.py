@@ -16,6 +16,7 @@ def normalize_order(body):
             "customer_name": body.customer.strip(),
             "address_text": body.address.strip(),
             "district": body.district.strip(),
+            "city": body.city.strip(),
             "location": point(body.lat, body.lng),
             "weight_g": round(body.weightKg * 1000),
             "volume_cm3": round(body.volumeM3 * 1000000),
@@ -36,6 +37,7 @@ def normalize_order(body):
 def create(db, principal, body, record_event=True):
     org_lock(db, principal.org_id)
     values = normalize_order(body)
+    validate_district(values)
     if values["window_start"] >= values["window_end"]:
         raise DomainError(422, "VALIDATION_ERROR", "Teslimat saat aralığı geçersiz.")
     if db.scalar(
@@ -73,6 +75,7 @@ def update_order(db, principal, order, body):
     if order.status != OrderStatus.PENDING:
         raise DomainError(409, "ORDER_NOT_EDITABLE", "Yalnız plan bekleyen sipariş düzenlenebilir.")
     values = normalize_order(body)
+    validate_district({"city": order.city, "district": order.district, **values})
     if values.get("external_id") and db.scalar(
         select(Order.id).where(
             Order.org_id == principal.org_id, Order.external_id == values["external_id"], Order.id != order.id
@@ -141,3 +144,15 @@ def import_csv(data: bytes, existing):
                 }
             )
     return values, errors
+
+
+def validate_district(values):
+    import json
+    from pathlib import Path
+    city = values.get("city", "")
+    if not city:  # Existing canonical integrations may omit province until their next address edit.
+        return
+    data = json.loads((Path(__file__).resolve().parents[1] / "data/turkey-districts.json").read_text(encoding="utf-8"))
+    province = next((item for item in data if item["name"] == city), None)
+    if not province or values.get("district") not in province["districts"]:
+        raise DomainError(422, "INVALID_DISTRICT", "Seçilen il ve ilçe birbiriyle uyumlu olmalı.")

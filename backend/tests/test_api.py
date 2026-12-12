@@ -34,7 +34,7 @@ def vehicle(client):
 def order_payload(external="ONE"):
     day = str(today())
     return {
-        "external_id": external,
+        "external_id": external if external.isdigit() and len(external) == 12 else str(int.from_bytes(external.encode(), "big") % 10**12).zfill(12),
         "customer_name": "Test customer",
         "address_text": "Test delivery address",
         "location": {"lat": 41.002, "lng": 29.002},

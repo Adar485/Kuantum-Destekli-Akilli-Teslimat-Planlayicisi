@@ -100,6 +100,10 @@ def publish(db, p, identity, body, if_match=None):
     plan.published_at = utcnow()
     deferred = set(run.metrics.get("deferred_order_ids", []))
     assigned = {s.order_id for r in plan.routes for s in r.stops if s.order_id}
+    previous_ids = {s.order_id for r in current.routes for s in r.stops if s.order_id} if current else set()
+    for order in db.scalars(select(Order).where(Order.org_id == p.org_id, Order.id.in_(previous_ids - assigned - deferred))):
+        if order.status == OrderStatus.PLANNED:
+            order.status = OrderStatus.PENDING
     for order in db.scalars(select(Order).where(Order.org_id == p.org_id, Order.id.in_(assigned | deferred))):
         if order.status not in {OrderStatus.DELIVERED, OrderStatus.LOADED, OrderStatus.CANCELLED}:
             order.status = OrderStatus.DEFERRED if order.id in deferred else OrderStatus.PLANNED

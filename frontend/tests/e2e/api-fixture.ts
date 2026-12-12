@@ -153,6 +153,130 @@ export async function mockApi(
       state.revision++;
       return send({ status: 'saved' });
     }
+    if (path.startsWith('/locations/tiles/')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACwElEQVR4nO3TMQ0AMAzAsPLHuHfPUAxGj1gygDyZdw9kzXoBLDIAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANI+ClAoBtv/omYAAAAASUVORK5CYII=',
+          'base64',
+        ),
+      });
+    }
+    if (method === 'DELETE' && path.startsWith('/orders/')) {
+      state.orders.forEach((o) => {
+        if (o.id === path.split('/').pop()) o.status = 'cancelled';
+      });
+      return send({ status: 'deleted' });
+    }
+    if (method === 'DELETE' && path.startsWith('/vehicles/')) {
+      const vehicle = state.vehicles.find((v) => v.id === path.split('/').pop());
+      if (vehicle) {
+        vehicle.deleted = true;
+        vehicle.available = false;
+      }
+      return send({ status: 'deleted' });
+    }
+    if (method === 'DELETE' && path.startsWith('/runs/')) {
+      state.runs = state.runs.filter((r) => r.id !== path.split('/').pop());
+      return send({ status: 'deleted' });
+    }
+    if (path === '/auth/change-password') return send({ status: 'password_changed' });
+    if (path === '/locations/search') {
+      return send([
+        { lat: 40.99, lng: 29.04, label: 'Seçilen sokak, Kadıköy, İstanbul', district: 'Kadıköy' },
+      ]);
+    }
+    if (path === '/locations/reverse') {
+      return send([
+        { lat: 40.99, lng: 29.04, label: 'Haritada seçilen bina girişi', district: 'Kadıköy' },
+      ]);
+    }
+    if (/^\/plan-versions\/[^/]+\/road-geometry$/.test(path)) {
+      const vehicleId = new URL(request.url()).searchParams.get('vehicle_id');
+      return send({
+        plan_version: state.plan.version,
+        matrix_provider: 'OSRM',
+        routes: state.plan.routes
+          .filter((r) => !vehicleId || r.vehicleId === vehicleId)
+          .map((r, i) => ({
+            route_id: 'test-road-' + i,
+            vehicle_id: r.vehicleId,
+            wave_no: 1,
+            provider: 'OSRM',
+            error: null,
+            legs: [
+              ...r.stops.map((stop, index) => {
+                const order = state.orders.find((o) => o.id === stop.orderId)!;
+                const previous = index
+                  ? state.orders.find((o) => o.id === r.stops[index - 1].orderId)!
+                  : null;
+                return {
+                  from_sequence: index,
+                  to_sequence: index + 1,
+                  order_id: order.id,
+                  color_index: [
+                    ...new Set(
+                      state.plan.routes.flatMap((route) => route.stops.map((s) => s.orderId)),
+                    ),
+                  ]
+                    .sort()
+                    .indexOf(order.id),
+                  stop_type: 'DELIVERY',
+                  geometry: {
+                    type: 'LineString',
+                    coordinates: [
+                      [
+                        previous?.lng ?? state.settings.depotLng,
+                        previous?.lat ?? state.settings.depotLat,
+                      ],
+                      [order.lng, order.lat],
+                    ],
+                  },
+                };
+              }),
+              {
+                from_sequence: r.stops.length,
+                to_sequence: r.stops.length + 1,
+                order_id: null,
+                stop_type: 'DEPOT_RETURN',
+                geometry: {
+                  type: 'LineString',
+                  coordinates: [
+                    [
+                      state.orders.find((o) => o.id === r.stops.at(-1)?.orderId)?.lng ??
+                        state.settings.depotLng,
+                      state.orders.find((o) => o.id === r.stops.at(-1)?.orderId)?.lat ??
+                        state.settings.depotLat,
+                    ],
+                    [state.settings.depotLng, state.settings.depotLat],
+                  ],
+                },
+              },
+            ],
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [state.settings.depotLng, state.settings.depotLat],
+                ...r.stops.flatMap((stop) => {
+                  const order = state.orders.find((o) => o.id === stop.orderId);
+                  return order ? [[order.lng, order.lat]] : [];
+                }),
+                [state.settings.depotLng, state.settings.depotLat],
+              ],
+            },
+          })),
+      });
+    }
+    if (path === '/quantum/capabilities')
+      return send({
+        simulator_available: true,
+        qpu_configured: false,
+        qpu_state: 'NOT_CONFIGURED',
+        qpu_message: 'Gerçek cihaz için sunucuda IBM erişimi ve cihaz ayarları gerekli.',
+        max_logical_qubits: 16,
+        real_hardware_verified: false,
+      });
     if (path === '/settings') {
       Object.assign(state.settings, body);
       return send(state.settings);

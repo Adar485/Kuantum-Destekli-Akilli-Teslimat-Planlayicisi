@@ -93,10 +93,11 @@ export function createSeed(): AppState {
   ];
   const orders: Order[] = customers.map(([customer, address, district, lat, lng], i) => ({
     id: `o${i + 1}`,
-    externalId: `SIP-${String(2401 + i)}`,
+    externalId: String(2401 + i).padStart(12, '0'),
     customer,
     address,
     district,
+    city: 'İstanbul',
     lat,
     lng,
     weightKg: [12, 8, 24, 16, 35, 42, 18, 22][i % 8],

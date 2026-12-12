@@ -4,6 +4,7 @@
 
 | Yöntem | Yol | İşlem |
 |---|---|---|
+| POST | /api/v1/auth/change-password | Change Password |
 | GET | /api/v1/auth/csrf | Get Csrf |
 | POST | /api/v1/auth/forgot-password | Forgot |
 | POST | /api/v1/auth/login | Login |
@@ -35,28 +36,35 @@
 | GET | /api/v1/experiments/{identity} | Experiment |
 | GET | /api/v1/frontend-state | State |
 | GET | /api/v1/health | Health |
+| GET | /api/v1/locations/reverse | Reverse |
+| GET | /api/v1/locations/search | Search |
+| GET | /api/v1/locations/tiles/{z}/{x}/{y}.png | Tile |
 | POST | /api/v1/order-imports | Json Import |
 | GET | /api/v1/orders | List Orders |
 | POST | /api/v1/orders | Create Order |
 | POST | /api/v1/orders/import | Csv Import |
 | GET | /api/v1/orders/{identity} | Get Order |
 | PATCH | /api/v1/orders/{identity} | Patch Order |
+| DELETE | /api/v1/orders/{identity} | Delete Order |
 | GET | /api/v1/plan-versions | Plan Versions |
 | GET | /api/v1/plan-versions/{identity} | Plan Version |
 | POST | /api/v1/plan-versions/{identity}/publish | Publish |
 | POST | /api/v1/plan-versions/{identity}/reject | Reject |
+| GET | /api/v1/plan-versions/{identity}/road-geometry | Road Geometry |
 | PATCH | /api/v1/plan-versions/{identity}/route-stops | Reorder |
 | POST | /api/v1/planning-runs | Frontend Create |
 | GET | /api/v1/planning-runs/{identity} | Frontend Get |
 | POST | /api/v1/planning-runs/{identity}/cancel | Frontend Cancel |
 | GET | /api/v1/planning-runs/{identity}/events | Stream |
 | GET | /api/v1/plans/active | Active Plan |
+| GET | /api/v1/quantum/capabilities | Capabilities |
 | GET | /api/v1/registration-requests | Registration Requests |
 | POST | /api/v1/registration-requests/{identity}/approve | Approve Registration |
 | POST | /api/v1/registration-requests/{identity}/reject | Reject Registration |
 | POST | /api/v1/runs | Create Run |
 | GET | /api/v1/runs | List Runs |
 | GET | /api/v1/runs/{identity} | Get Run |
+| DELETE | /api/v1/runs/{identity} | Delete Run |
 | POST | /api/v1/runs/{identity}/cancel | Cancel Run |
 | GET | /api/v1/runs/{identity}/patches | Patches |
 | GET | /api/v1/runs/{identity}/quantum | Quantum |
@@ -71,8 +79,9 @@
 | POST | /api/v1/vehicles | Create Vehicle |
 | GET | /api/v1/vehicles/states | Vehicle States |
 | PATCH | /api/v1/vehicles/{identity} | Patch Vehicle |
+| DELETE | /api/v1/vehicles/{identity} | Delete Vehicle |
 
-Toplam 67 HTTP işlemi. SSE uçları aynı çalıştırmayı izler; yeni iş başlatmaz.
+Toplam 76 HTTP işlemi. SSE uçları aynı çalıştırmayı izler; yeni iş başlatmaz.
 
 ## İstek ve yanıt kuralları
 

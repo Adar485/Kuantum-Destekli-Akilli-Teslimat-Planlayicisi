@@ -101,6 +101,8 @@ export const api = {
             : {
                 base_plan_version: state.plan.version,
                 snapshot_id: `revision-${state.revision}`,
+                vehicle_ids: config.vehicleIds,
+                order_ids: config.orderIds,
                 solver_mode: config.mode,
                 stability: {
                   reference_plan_version: state.plan.version,

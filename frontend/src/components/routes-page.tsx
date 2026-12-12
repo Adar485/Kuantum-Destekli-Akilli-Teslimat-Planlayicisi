@@ -26,8 +26,9 @@ import { Button, Empty, ErrorNote, IconButton, Modal, PageHeading, Progress, Tag
 import { DeliveryMap } from './delivery-map';
 import { OrderDetails } from './order-forms';
 import { PlanningModal } from './planning-form';
-import { downloadFile, duration, km, number } from '@/lib/format';
+import { downloadFile, duration, km, number, timeLabel } from '@/lib/format';
 import { routeLoad } from '@/lib/domain';
+import { vehicleRouteColor, vehicleRouteColorIndices } from '@/lib/order-route-colors';
 export function RoutesPage() {
   const { user } = useAuth();
   const mayPlan = can(user, 'plans:run'),
@@ -44,9 +45,21 @@ export function RoutesPage() {
   const routes = plan.routes.filter((r) =>
     r.stops.some((s) => data.orders.some((o) => o.id === s.orderId && o.date === date)),
   );
-  const route = routes.find((r) => r.vehicleId === vehicle) ?? routes[0];
+  const plannedOrderIds = new Set(routes.flatMap((r) => r.stops.map((s) => s.orderId)));
+  const focusedRoute = routes.find((r) => r.vehicleId === vehicle);
+  const route = focusedRoute ?? routes[0];
   const v = data.vehicles.find((v) => v.id === route?.vehicleId);
+  const vehicleIndices = vehicleRouteColorIndices(plan.routes);
+  const routeColor = v && (vehicleRouteColor(vehicleIndices, v.id) ?? v.color);
+  const focusedColor = focusedRoute && routeColor;
   const load = routeLoad(route, data.orders);
+  const estimateOverdue =
+    route?.remainingDurationMinutes === 0 &&
+    route.stops.some((s) =>
+      data.orders.some(
+        (o) => o.id === s.orderId && o.status !== 'delivered' && o.status !== 'cancelled',
+      ),
+    );
   const selected = data.orders.find((o) => o.id === orderId);
   const stale = !!data.draft && data.draft.baseVersion !== data.revision;
   return (
@@ -113,6 +126,7 @@ export function RoutesPage() {
               <select
                 id="route-vehicle"
                 value={route?.vehicleId ?? ''}
+                style={{ color: focusedColor }}
                 onChange={(e) => setVehicle(e.target.value)}
               >
                 {routes.map((r) => {
@@ -130,7 +144,7 @@ export function RoutesPage() {
                 <div className="route-driver">
                   <span
                     className="vehicle-icon"
-                    style={{ color: v.color, background: v.color + '14' }}
+                    style={{ color: routeColor, background: `color-mix(in srgb, ${routeColor} 8%, transparent)` }}
                   >
                     <Truck size={23} />
                   </span>
@@ -148,8 +162,18 @@ export function RoutesPage() {
                   </span>
                   <span>
                     <Clock3 size={15} />
-                    <strong>{duration(route.durationMinutes)}</strong>
-                    <small>Tahmini süre</small>
+                    <strong>
+                      {estimateOverdue
+                        ? 'Tahmin güncel değil'
+                        : duration(route.remainingDurationMinutes ?? route.durationMinutes)}
+                    </strong>
+                    <small>
+                      {estimateOverdue
+                        ? 'Planlanan dönüş geçti'
+                        : route.remainingFrom
+                          ? `Kalan süre · ${timeLabel(route.remainingFrom)} itibarıyla`
+                          : 'Tahmini süre'}
+                    </small>
                   </span>
                 </div>
                 <RouteEventControls vehicleId={v.id} />
@@ -160,7 +184,7 @@ export function RoutesPage() {
                       {number(load.kg)} / {number(v.capacityKg)} kg
                     </strong>
                   </div>
-                  <Progress value={(load.kg / v.capacityKg) * 100} color={v.color} />
+                  <Progress value={(load.kg / v.capacityKg) * 100} color={routeColor} />
                 </div>
                 <div className="stop-list-heading">
                   <ListOrdered size={16} />
@@ -174,7 +198,11 @@ export function RoutesPage() {
                     </span>
                     <div>
                       <strong>{data.settings.depotName}</strong>
-                      <small>Başlangıç · {v.shiftStart}</small>
+                      <small>
+                        {route.startAt
+                          ? `Planlanan başlangıç · ${timeLabel(route.startAt)}`
+                          : `Vardiya başlangıcı · ${v.shiftStart}`}
+                      </small>
                     </div>
                   </li>
                   {route.stops.map((s, i) => {
@@ -187,7 +215,7 @@ export function RoutesPage() {
                       >
                         <span
                           className="stop-number"
-                          style={{ borderColor: v.color, color: v.color }}
+                          style={{ borderColor: routeColor, color: routeColor }}
                         >
                           {o.status === 'delivered' ? <Check size={13} /> : i + 1}
                         </span>
@@ -247,7 +275,11 @@ export function RoutesPage() {
                     </span>
                     <div>
                       <strong>Depoya dönüş</strong>
-                      <small>Vardiya sonu · {v.shiftEnd}</small>
+                      <small>
+                        {route.endAt
+                          ? `Tahmini dönüş · ${timeLabel(route.endAt)}`
+                          : `Vardiya sonu · ${v.shiftEnd}`}
+                      </small>
                     </div>
                   </li>
                 </ol>
@@ -261,22 +293,23 @@ export function RoutesPage() {
           <section className="card route-map-card">
             <div className="route-map-heading">
               <span>
-                <MapPin size={16} />
-                <strong>{vehicle ? v?.plate : 'Tüm araç rotaları'}</strong>
+                <MapPin size={16} color={focusedColor} />
+                <strong>{focusedRoute ? (v?.plate ?? focusedRoute.vehicleId) : 'Tüm araç rotaları'}</strong>
               </span>
               <button
                 className="text-link"
-                onClick={() => setVehicle((s) => (s ? '' : (route?.vehicleId ?? '')))}
+                onClick={() => setVehicle(focusedRoute ? '' : (route?.vehicleId ?? ''))}
               >
-                {vehicle ? 'Tüm rotaları göster' : 'Seçili araca odaklan'}
+                {focusedRoute ? 'Tüm rotaları göster' : 'Seçili araca odaklan'}
               </button>
             </div>
             <DeliveryMap
-              orders={data.orders.filter((o) => o.date === date)}
+              orders={data.orders.filter((o) => o.date === date && plannedOrderIds.has(o.id))}
               vehicles={data.vehicles}
-              plan={{ ...plan, routes }}
+              plan={plan}
+              routes={routes}
               settings={data.settings}
-              selectedVehicle={vehicle || undefined}
+              selectedVehicle={focusedRoute?.vehicleId}
               onOrder={setOrderId}
               large
             />

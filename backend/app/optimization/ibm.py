@@ -2,7 +2,14 @@
 
 import time
 from qiskit import transpile
-from .qaoa import logical_counts
+from .qaoa import logical_counts, checked_counts
+
+
+def cancel_safely(job):
+    try:
+        job.cancel()
+    except Exception:
+        pass
 
 
 class IBMRunner:
@@ -11,13 +18,23 @@ class IBMRunner:
             raise ValueError("QPU_NOT_CONFIGURED")
         from qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2
 
-        service = QiskitRuntimeService(
-            channel="ibm_quantum_platform",
-            token=settings.ibm_quantum_token.get_secret_value(),
-            instance=settings.ibm_quantum_instance,
-        )
-        self.backend = service.backend(settings.ibm_quantum_backend)
-        self.sampler = SamplerV2(mode=self.backend)
+        check()
+        try:
+            service = QiskitRuntimeService(
+                channel="ibm_quantum_platform",
+                token=settings.ibm_quantum_token.get_secret_value(),
+                instance=settings.ibm_quantum_instance,
+            )
+            self.backend = service.backend(settings.ibm_quantum_backend)
+            status = self.backend.status()
+            if not status.operational or str(status.status_msg).lower() == "internal":
+                raise ValueError("QPU_BACKEND_UNAVAILABLE")
+            self.maximum_qubits = self.backend.num_qubits
+            self.maximum_shots = getattr(self.backend.configuration(), "max_shots", None)
+            self.sampler = SamplerV2(mode=self.backend)
+        except Exception:
+            raise ValueError("QPU_BACKEND_UNAVAILABLE") from None
+        check()
         self.check = check
         self.job_ids = []
         self.transpile_ms = 0
@@ -25,6 +42,12 @@ class IBMRunner:
     def __call__(self, circuit, shots, seconds):
         self.check()
         start = time.monotonic()
+        if circuit.num_qubits > self.maximum_qubits:
+            raise ValueError("QPU_BACKEND_CAPACITY")
+        if self.maximum_shots is not None and shots > self.maximum_shots:
+            raise ValueError("QPU_SHOT_LIMIT")
+        if seconds <= 0:
+            raise ValueError("COMPUTE_BUDGET_EXCEEDED")
         compiled = transpile(circuit, self.backend, optimization_level=1)
         self.circuit_depth = compiled.depth()
         self.two_qubit_gate_count = sum(
@@ -32,18 +55,41 @@ class IBMRunner:
         )
         self.allocated_qubits = compiled.num_qubits
         self.transpile_ms += (time.monotonic() - start) * 1000
+        # Transpilation maps physical qubits but preserves the original classical
+        # register. Decode the n measured classical bits, never physical indices.
+        measured = next((register for register in compiled.cregs if register.name == "meas"), None)
+        if measured is None or measured.size != circuit.num_qubits:
+            raise ValueError("QUANTUM_COUNTS_INVALID")
         self.check()
-        job = self.sampler.run([compiled], shots=shots)
-        self.job_ids.append(job.job_id())
+        if time.monotonic() - start >= seconds:
+            raise ValueError("COMPUTE_BUDGET_EXCEEDED")
         try:
-            while not job.done():
+            job = self.sampler.run([compiled], shots=shots)
+        except Exception:
+            raise ValueError("QPU_EXECUTION_FAILED") from None
+        try:
+            try:
+                self.job_ids.append(job.job_id())
+            except Exception:
+                raise ValueError("QPU_EXECUTION_FAILED") from None
+            while not job.in_final_state():
                 self.check()
                 if time.monotonic() - start >= seconds:
                     raise TimeoutError("QPU_QUEUE_TIMEOUT")
                 time.sleep(min(0.5, max(0.01, seconds - (time.monotonic() - start))))
-            return logical_counts(
-                job.result(timeout=max(0.1, seconds - (time.monotonic() - start)))[0].data.meas.get_counts()
-            )
+            self.check()
+            remaining = seconds - (time.monotonic() - start)
+            if remaining <= 0:
+                raise TimeoutError("QPU_QUEUE_TIMEOUT")
+            if not job.done():
+                raise ValueError("QPU_EXECUTION_FAILED")
+            try:
+                raw = job.result(timeout=remaining)[0].data.meas.get_counts()
+            except Exception:
+                raise ValueError("QPU_EXECUTION_FAILED") from None
+            if time.monotonic() - start >= seconds:
+                raise TimeoutError("QPU_QUEUE_TIMEOUT")
+            return checked_counts(logical_counts(raw), circuit.num_qubits, shots)
         except BaseException:
-            job.cancel()
+            cancel_safely(job)
             raise

@@ -35,8 +35,12 @@ flowchart TD
   ADMIN --> DB[(PostgreSQL / PostGIS)]
   DRIVER --> DB
   DB --> W[PostgreSQL iş kuyruğu / Python worker]
-  W --> CLASSIC[PyVRP ve aday rota değişiklikleri]
-  CLASSIC --> QUANTUM[QUBO / QAOA / warm-start / klasik kontroller]
+  W --> CLASSIC[İsteğe bağlı klasik ilk plan: PyVRP]
+  W --> INITIAL[İlk kuantum planı: araç ve durak kararları]
+  W --> REPAIR[Yeniden planlama: aday rota değişiklikleri]
+  INITIAL --> QUANTUM[QUBO / QAOA / warm-start / klasik kontroller]
+  REPAIR --> QUANTUM
+  CLASSIC --> VALIDATE
   QUANTUM --> VALIDATE[Bağımsız plan doğrulaması]
   VALIDATE --> DRAFT[Plan taslağı]
   DRAFT --> APPROVE[Yönetici onayı]
@@ -62,7 +66,7 @@ Planlama, yayımlama, deney, kullanıcı yönetimi ve optimizasyon iş listeleri
 
 Sürücü erişiminde araç–kullanıcı ve işletme ilişkileri doğrulanır. Sürücü başka bir aracın teslimatına müdahale edemez. İstek gövdesine rol veya ek yayımlama izni yazarak yetki alınamaz.
 
-Bağımsız `publish_permission` / `publishPermission` alanları kaldırılmıştır. Yayımlama yetkisi doğrudan ADMIN rolünden gelir. Kanonik ve frontend uyum uçları aynı politikayı uygular. Güncel 67 HTTP işleminin şemaları [OpenAPI](openapi.json) ve [API listesinde](API.md) bulunur.
+Bağımsız `publish_permission` / `publishPermission` alanları kaldırılmıştır. Yayımlama yetkisi doğrudan ADMIN rolünden gelir. Kanonik ve frontend uyum uçları aynı politikayı uygular. Güncel 76 HTTP işleminin şemaları [OpenAPI](openapi.json) ve [API listesinde](API.md) bulunur.
 
 ## Veritabanı geçişi
 
@@ -89,7 +93,7 @@ Giriş e-posta/şifreyle yapılır. Parolalar Argon2 ile özetlenir. HttpOnly ot
 
 ## Kuantum hesaplama akışı
 
-Algoritmalar kullanıcı rolünden bağımsız çalışan sunucu bileşenleridir; çalıştırma yetkisi yöneticidedir. Başlangıç planını PyVRP üretir. Değişiklikler için aday rota yamaları oluşturulur, seçim problemi QUBO'ya çevrilir ve QAOA/warm-start QAOA veya klasik karşılaştırma yöntemleriyle çözülür. Sonuç bağımsız doğrulamadan geçer.
+Algoritmalar kullanıcı rolünden bağımsız çalışan sunucu bileşenleridir; çalıştırma yetkisi yöneticidedir. Başlangıç planını seçime göre PyVRP veya doğrudan QAOA üretir; QAOA ilk planda klasik bir temel plan gerektirmez. Değişiklikler için aday rota yamaları oluşturulur, seçim problemi QUBO'ya çevrilir ve QAOA/warm-start QAOA veya klasik karşılaştırma yöntemleriyle çözülür. Sonuç bağımsız doğrulamadan geçer.
 
 En fazla 16 mantıksal kübit ve QAOA p=1..3 sınırı devam eder. Aer simülasyonları ve isteğe bağlı IBM cihaz adaptörü korunmuştur. Bu rol güncellemesi kuantum üstünlüğü veya akademik performans sonucu iddia etmez. Ayrıntılar [QUANTUM.md](QUANTUM.md) içindedir.
 

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Request, Response, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
-from app.auth.dependencies import Principal, get_principal, authorize
+from app.auth.dependencies import Principal, get_principal, authorize, ReadIdentity, get_read_identity
 from app.database.session import get_db
 from app.database.models import (
     OptimizationRun,
@@ -23,7 +23,7 @@ from app.domain.enums import Role, RunKind, RunStatus
 from app.domain.errors import DomainError
 from app.schemas.requests import RunCreate, FrontendRun, ExperimentRun
 from app.services import runs, idempotency
-from app.services.serialization import run_out, frontend_run, frontend_state
+from app.services.serialization import run_out, frontend_run, frontend_state, quantum_partition_summaries
 from .pagination import paginate
 
 router = APIRouter(tags=["Runs and frontend compatibility"])
@@ -66,7 +66,7 @@ def list_runs(
     db: Session = Depends(get_db),
 ):
     authorize(p, Role.ADMIN)
-    conditions = [OptimizationRun.org_id == p.org_id]
+    conditions = [OptimizationRun.org_id == p.org_id, OptimizationRun.hidden_at.is_(None)]
     if kind:
         conditions.append(OptimizationRun.kind == kind)
     if status:
@@ -152,6 +152,7 @@ def quantum(
             "raw_feasible_rate",
             "timing",
             "seed",
+            "provider_job_id",
         )
     }
     result.update(
@@ -160,6 +161,21 @@ def quantum(
             "qubo": row.qubo if include == "qubo" else None,
             "counts": dict(sorted(row.counts.items(), key=lambda item: item[1], reverse=True)[:counts_top]),
         }
+    )
+    parts = run.metrics.get("quantum_partitions", [])
+    accounting_complete = bool(run.metrics.get("shot_accounting_complete", True))
+    known_shots = int(run.metrics.get("total_shots", row.final_shots))
+    result.update(
+        execution_scope="LAST_PARTITION"
+        if str(run.metrics.get("formulation", "")).startswith("DECOMPOSED_")
+        else "SINGLE_PROBLEM",
+        partition_count=len(parts) if parts else 1,
+        partition_index=int(run.metrics.get("partition_index") or 1),
+        representative_status=run.metrics.get("representative_status"),
+        total_shots_all_partitions=known_shots if accounting_complete else None,
+        known_shots_all_partitions=known_shots,
+        shot_accounting_complete=accounting_complete,
+        partition_summaries=quantum_partition_summaries(run.metrics),
     )
     result["counts_total_states"] = len(row.counts)
     result["counts_truncated"] = len(row.counts) > counts_top
@@ -236,10 +252,13 @@ def experiment_cancel(identity: str, p: Principal = Depends(get_principal), db: 
 @router.get("/planning-runs/{identity}/events")
 @router.get("/experiments/runs/{identity}/events")
 def stream(
-    identity: str, request: Request, p: Principal = Depends(get_principal), db: Session = Depends(get_db)
+    identity: str,
+    request: Request,
+    p: ReadIdentity = Depends(get_read_identity),
+    db: Session = Depends(get_db),
 ):
     run = runs.get_run(db, p, identity, "/experiments/" in request.url.path)
-    run_id, org_id, user_id, session_id = run.id, p.org_id, p.user.id, p.session.id
+    run_id, org_id, user_id, session_id = run.id, p.org_id, p.user_id, p.session_id
     try:
         last = int(request.headers.get("Last-Event-ID", "0"))
     except ValueError:
@@ -253,6 +272,7 @@ def stream(
         for _ in range(3600):
             if await request.is_disconnected():
                 return
+            message = None
             with database.session_factory() as session:
                 auth = session.get(AuthSession, session_id)
                 user = session.get(User, user_id)
@@ -286,16 +306,20 @@ def stream(
                 if sequence > previous or previous == 0:
                     payload = frontend_run(session, current)
                     previous = sequence
-                    yield (
+                    message = (
                         "id: " + str(sequence) + "\ndata: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
                     )
-                if current.status in {
+                finished = current.status in {
                     RunStatus.COMPLETED,
                     RunStatus.FAILED,
                     RunStatus.CANCELLED,
                     RunStatus.STALE,
-                }:
-                    return
+                }
+            # Network backpressure must never keep the polling transaction open.
+            if message is not None:
+                yield message
+            if finished:
+                return
             yield ": heartbeat\n\n"
             await asyncio.sleep(1)
 

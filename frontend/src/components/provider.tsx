@@ -31,6 +31,8 @@ type Context = {
   saveOrder: (input: unknown, id?: string) => Promise<void>;
   importOrders: (orders: unknown[]) => Promise<void>;
   cancelOrder: (id: string) => Promise<void>;
+  deleteVehicle: (id: string) => Promise<void>;
+  deleteRun: (id: string) => Promise<void>;
   saveVehicle: (input: unknown, id?: string) => Promise<void>;
   startRun: (config: RunConfig) => Promise<string>;
   cancelRun: (id: string) => Promise<void>;
@@ -164,12 +166,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const order = ref.current.orders.find((o) => o.id === id);
     if (!order || !['pending', 'planned', 'deferred'].includes(order.status))
       throw new Error('Yalnız henüz araca yüklenmemiş sipariş iptal edilebilir.');
-    await mutation('/events', 'POST', {
-      event_id: uid('event'),
-      type: 'ORDER_CANCELLED',
-      order_id: id,
-    });
-    toast('Sipariş iptal edildi.');
+    await mutation('/orders/' + encodeURIComponent(id), 'DELETE', {});
+    toast('Sipariş iptal edildi ve listeden silindi.');
+  }
+  async function deleteVehicle(id: string) {
+    auth.requirePermission('fleet:write');
+    await mutation('/vehicles/' + encodeURIComponent(id), 'DELETE', {});
+    toast('Araç silindi.');
+  }
+  async function deleteRun(id: string) {
+    auth.requirePermission('plans:run');
+    await mutation('/runs/' + encodeURIComponent(id), 'DELETE', {});
+    toast('İş geçmişten silindi.');
   }
   async function saveVehicle(input: unknown, id?: string) {
     auth.requirePermission('fleet:write');
@@ -202,13 +210,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       throw new Error('Önce devam eden planlama işini tamamlayın veya iptal edin.');
     if (config.purpose !== 'experiment') {
       const orders = ref.current.orders.filter(
-        (o) => o.date === config.date && o.status !== 'cancelled',
+        (o) =>
+          o.date === config.date &&
+          o.status !== 'cancelled' &&
+          (config.orderIds === undefined || config.orderIds.includes(o.id)),
       );
-      if (!orders.length) throw new Error('Seçilen gün için sipariş bulunamadı.');
+      if (!orders.length && !ref.current.plan.routes.length)
+        throw new Error('Plana en az bir sipariş ekleyin.');
       if (orders.some((o) => !o.locationVerified))
         throw new Error('Sipariş konumlarını önce doğrulayın.');
-      if (!ref.current.vehicles.some((v) => v.available))
-        throw new Error('Kullanılabilir araç bulunamadı.');
+      if (
+        !ref.current.vehicles.some(
+          (v) =>
+            v.available &&
+            !v.deleted &&
+            (config.vehicleIds === undefined || config.vehicleIds.includes(v.id)),
+        )
+      )
+        throw new Error('Plan için en az bir kullanılabilir araç seçin.');
     }
     const run = await api.startRun(config, ref.current);
     commit((s) => ({ ...s, runs: [run, ...s.runs] }));
@@ -340,6 +359,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         importOrders,
         cancelOrder,
         saveVehicle,
+        deleteVehicle,
+        deleteRun,
         startRun,
         cancelRun,
         publish,

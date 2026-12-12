@@ -7,7 +7,7 @@ export function createExperimentState() {
   state.orders = state.orders.map((o, i) => ({
     ...o,
     id: ids.get(o.id)!,
-    externalId: 'ANON-' + (i + 1),
+    externalId: String(9000 + i).padStart(12, '0'),
     customer: 'Müşteri ' + (i + 1),
     address: 'Sentetik nokta ' + (i + 1),
     district: 'Anonim veri kümesi',

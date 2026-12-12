@@ -1,7 +1,7 @@
 import copy
 import hashlib
 import json
-from .validation import build_routes, validate, plan_cost, assignment_map, assignments_from_routes
+from .validation import build_routes, validate, plan_cost, assignment_map, assignments_from_routes, replan_time
 
 
 def canonical_hash(value):
@@ -230,8 +230,9 @@ def generate_pool(snapshot, budget, max_qubits, check=lambda: None):
 def apply_selection(snapshot, pool, bits):
     chosen = [p for i, p in enumerate(pool["patches"]) if bits[i]]
     affected = {v for p in chosen for v in p["affected_vehicle_ids"]}
-    routes = [r for r in snapshot.get("base_routes", []) if r["vehicle_id"] not in affected] + [
-        r for p in chosen for r in p["routes"]
-    ]
+    unchanged = [r for r in snapshot.get("base_routes", []) if r["vehicle_id"] not in affected]
+    if replan_time(snapshot) is not None:
+        unchanged = build_routes(snapshot, assignments_from_routes(unchanged))
+    routes = unchanged + [r for p in chosen for r in p["routes"]]
     deferred = [identity for i, identity in enumerate(pool["new_orders"]) if bits[len(pool["patches"]) + i]]
     return routes, deferred

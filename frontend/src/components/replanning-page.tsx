@@ -45,7 +45,7 @@ export function ReplanningPage() {
         <div className="replan-content">
           <section className="card">
             <CardHeading
-              title="Planınıza eklenecek siparişler"
+              title="Plan bekleyen siparişler"
               subtitle={`${pending.length} yeni sipariş mevcut rotalara yerleşmeyi bekliyor`}
               href="/siparisler"
               action="Siparişleri gör"

@@ -7,6 +7,7 @@ import httpx
 import numpy as np
 from pyvrp import Model
 from pyvrp.stop import MaxRuntime, MaxIterations
+from .validation import at, vehicle_available_at
 
 
 def haversine(a, b):
@@ -73,29 +74,33 @@ def pyvrp_assign(snapshot, seconds=5, seed=11, check=lambda: None, iterations=No
     model = Model()
     depot_info = snapshot["depot"]
     orders = [o for o in snapshot["orders"] if o["status"] not in {"CANCELLED", "UNSERVICEABLE"}]
-    vehicles = snapshot["vehicles"]
     if not orders:
         return {}, []
 
-    def seconds_clock(value):
-        h, m, *_ = str(value).split(":")
-        return int(h) * 3600 + int(m) * 60
+    day = at(snapshot, "00:00")
 
-    from zoneinfo import ZoneInfo
-
-    zone = ZoneInfo("Europe/Istanbul")
-    day = datetime.fromisoformat(snapshot["plan_date"]).replace(tzinfo=zone)
+    def seconds_from_midnight(moment):
+        return max(0, round((moment - day).total_seconds()))
 
     def offset(stamp):
-        return max(0, round((datetime.fromisoformat(stamp.replace("Z", "+00:00")) - day).total_seconds()))
+        return seconds_from_midnight(datetime.fromisoformat(stamp.replace("Z", "+00:00")))
 
     def xy(location):
         return round(location["lng"] * 1000000), round(location["lat"] * 1000000)
 
+    depot_close = at(snapshot, depot_info["close_time"])
+    vehicle_windows = [
+        (v, vehicle_available_at(snapshot, v), min(at(snapshot, v["shift_end"]), depot_close))
+        for v in snapshot["vehicles"]
+    ]
+    vehicle_windows = [(v, start, end) for v, start, end in vehicle_windows if start <= end]
+    if not vehicle_windows:
+        return {}, [order["id"] for order in orders]
+
     depot = model.add_depot(
         *xy(depot_info["location"]),
-        tw_early=seconds_clock(depot_info["open_time"]),
-        tw_late=seconds_clock(depot_info["close_time"]),
+        tw_early=seconds_from_midnight(at(snapshot, depot_info["open_time"])),
+        tw_late=seconds_from_midnight(depot_close),
     )
     locations = [(depot, 0)]
     prize = max(1000000, max(max(r) for r in snapshot["matrix"]["distances_m"]) * len(orders) * 100000)
@@ -113,14 +118,14 @@ def pyvrp_assign(snapshot, seconds=5, seed=11, check=lambda: None, iterations=No
             name=order["id"],
         )
         locations.append((client, original_index[order["id"]]))
-    for vehicle in vehicles:
+    for vehicle, start, end in vehicle_windows:
         model.add_vehicle_type(
             num_available=1,
             capacity=[vehicle["capacity_weight_g"], vehicle["capacity_volume_cm3"]],
             start_depot=depot,
             end_depot=depot,
-            tw_early=max(seconds_clock(vehicle["shift_start"]), seconds_clock(depot_info["open_time"])),
-            tw_late=min(seconds_clock(vehicle["shift_end"]), seconds_clock(depot_info["close_time"])),
+            tw_early=seconds_from_midnight(start),
+            tw_late=seconds_from_midnight(end),
             unit_distance_cost=round(float(vehicle.get("cost_per_km", 1)) * 100),
             fixed_cost=round(float(vehicle.get("fixed_cost", 0)) * 100000),
             reload_depots=[depot],
@@ -152,7 +157,7 @@ def pyvrp_assign(snapshot, seconds=5, seed=11, check=lambda: None, iterations=No
         return {}, [o["id"] for o in orders]
     assignments = {}
     for route in result.best.routes():
-        assignments[vehicles[route.vehicle_type()]["id"]] = [
+        assignments[vehicle_windows[route.vehicle_type()][0]["id"]] = [
             [orders[index - 1]["id"] for index in trip.visits()] for trip in route.trips()
         ]
     served = {identity for waves in assignments.values() for ids in waves for identity in ids}

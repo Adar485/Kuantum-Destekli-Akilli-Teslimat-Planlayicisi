@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     session_minutes: int = Field(default=30, ge=5, le=1440)
     osrm_url: str | None = None
+    geoapify_api_key: SecretStr | None = None
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_user: str | None = None

@@ -36,13 +36,13 @@ Migration kaynakları: [versions](../backend/app/database/migrations/versions). 
 | Sürücü: 3 | rota, teslim edildi, gecikme | app/api/driver.py |
 | Sağlık: 1 | health | app/main.py |
 
-Bu 39 işlem dışında güncel frontend'in csrf/session/register/reset/profile/invitation, frontend-state, planning-runs, SSE, veri kümesi ve araştırma uyum uçları vardır. Belgelenen toplam 67 HTTP işlemi [API.md](API.md) içinde otomatik listelenir.
+Bu 39 işlem dışında güncel frontend'in csrf/session/register/reset/profile/invitation, frontend-state, planning-runs, SSE, veri kümesi ve araştırma uyum uçları vardır. Belgelenen toplam 76 HTTP işlemi [API.md](API.md) içinde otomatik listelenir.
 
 ## Kuantum ve rota kısıtları, PDF s. 127–133
 
 | Gereksinim | Uygulama |
 |---|---|
-| Kapasite/zaman pencereli başlangıç ve depoda tekrar yükleme | optimization/routing.py; PyVRP |
+| Başlangıç planı: klasik veya doğrudan QAOA | optimization/routing.py; initial_qubo.py; QAOA; kuantum kipinde bütçeli bölümleme, yeniden yükleme ve fiziksel son seçim, bkz. INITIAL_QUANTUM.md |
 | Yeni sipariş ve olay çevresinde aday rota yamaları | optimization/patches.py |
 | Kapsama, onarım, çatışma ve değişiklik bütçesi QUBO'su | optimization/qubo.py |
 | Doğru Ising dönüşümü ve bit sırası | qubo.py, qaoa.py; tam durum doğrulama testleri |
@@ -58,7 +58,7 @@ Bu 39 işlem dışında güncel frontend'in csrf/session/register/reset/profile/
 
 Gerçek işletme veritabanına bağlanmak için yerel .env değerleri gerekir. SMTP ve IBM hizmetleri ayrı yapılandırılır. Gerçek IBM cihazı ve gerçek e-posta teslimi otomatik testlerde çalıştırılmaz.
 
-16 kübit sınırını aşan olayların otomatik büyük ölçekli bölümlemesi bu sürümde yoktur; sınır açık hata üretir. OSRM yedeği yaklaşık mesafe/süre modelidir. Araç konumu ve kilitli duraklar operasyon bildirimlerine dayanır; canlı GPS/traﬁk entegrasyonu kurulmuş değildir.
+İlk QAOA planları 16 kübite uygun alt problemlere ayrılabilir ve çoklu yükleme dalgaları oluşturabilir. Büyük operasyonel yeniden planlama sabit atamalar ve ek depo çıkışları politikasıyla hesaplanabilir; paylaşılan havuzlu araştırma işleri bu politikaya geçirilmez. Toplam süre/shot ve fiziksel kısıtlar devam eder. OSRM yedeği yaklaşık mesafe/süre modelidir. Araç konumu ve kilitli duraklar operasyon bildirimlerine dayanır; canlı GPS/traﬁk entegrasyonu kurulmuş değildir.
 
 Araştırma veri kümelerinden isim/adres alanları kaldırılır ve kimlikler yeniden üretilir; korunmuş konum verisi tam anonimlik garantisi vermez. Sentetik veya paylaşım izni bulunan araştırma girdileri kullanılmalıdır.
 

@@ -186,6 +186,8 @@ def invite(
     db.flush()
     if member.role == Role.DRIVER and body.vehicleId:
         vehicle = scoped(db, Vehicle, body.vehicleId, p.org_id)
+        if vehicle.deleted_at:
+            raise DomainError(404, "NOT_FOUND", "Araç bulunamadı.")
         if vehicle.driver_user_id:
             raise DomainError(409, "VEHICLE_ASSIGNED", "Araç başka bir sürücüye atanmış.")
         vehicle.driver_user_id = user.id
@@ -252,6 +254,8 @@ def patch_user(
         if not body.vehicleId:
             raise DomainError(422, "VEHICLE_REQUIRED", "Sürücü için araç seçin.")
         target = scoped(db, Vehicle, body.vehicleId, p.org_id)
+        if target.deleted_at:
+            raise DomainError(404, "NOT_FOUND", "Araç bulunamadı.")
         if target.driver_user_id and target.driver_user_id != user.id:
             raise DomainError(409, "VEHICLE_ASSIGNED", "Araç başka bir sürücüye atanmış.")
         if vehicle and vehicle.id != target.id:

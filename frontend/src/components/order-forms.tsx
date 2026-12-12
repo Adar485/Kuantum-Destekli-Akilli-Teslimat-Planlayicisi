@@ -1,8 +1,10 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import { Check, Download, FileSpreadsheet, MapPin, Package, Upload } from 'lucide-react';
+import { Check, Download, FileSpreadsheet, Package, Upload } from 'lucide-react';
 import type { Order } from '@/lib/types';
 import { useApp } from './provider';
+import provinces from '@/data/turkey-districts.json';
+import { LocationField, type SelectedLocation } from './location-picker';
 import { Modal, Field, Button, Tag, ErrorNote } from './ui';
 import { number, downloadFile, dateLabel } from '@/lib/format';
 import { orderCsvTemplate, parseOrderCsv } from '@/lib/csv';
@@ -56,7 +58,7 @@ export function OrderDetails({
             <dt>Teslimat adresi</dt>
             <dd>
               {order.address}
-              <small>{order.district}, İstanbul</small>
+              <small>{[order.district, order.city].filter(Boolean).join(', ')}</small>
             </dd>
           </div>
           <div>
@@ -113,24 +115,32 @@ export function OrderDetails({
   );
 }
 export function OrderForm({ order, onClose }: { order?: Order; onClose: () => void }) {
-  const { date, saveOrder } = useApp();
+  const { date, saveOrder, data } = useApp();
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
-  const [verified, setVerified] = useState(order?.locationVerified ?? false);
+  const [externalId, setExternalId] = useState(order?.externalId ?? '');
+  const [address, setAddress] = useState(order?.address ?? '');
+  const [city, setCity] = useState(order?.city ?? '');
+  const [district, setDistrict] = useState(order?.district ?? '');
+  const [location, setLocation] = useState<SelectedLocation | null>(
+    order?.locationVerified ? { lat: order.lat, lng: order.lng } : null,
+  );
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
     const f = new FormData(e.currentTarget);
     setBusy(true);
     try {
+      if (!location) throw new Error('Teslimat noktasını haritadan seçip onaylayın.');
       await saveOrder(
         {
           externalId: f.get('externalId'),
           customer: f.get('customer'),
           address: f.get('address'),
-          district: f.get('district'),
-          lat: Number(f.get('lat')),
-          lng: Number(f.get('lng')),
+          district,
+          city,
+          lat: location.lat,
+          lng: location.lng,
           weightKg: Number(f.get('weightKg')),
           volumeM3: Number(f.get('volumeM3')),
           serviceMinutes: Number(f.get('serviceMinutes')),
@@ -138,7 +148,7 @@ export function OrderForm({ order, onClose }: { order?: Order; onClose: () => vo
           windowEnd: f.get('windowEnd'),
           date: f.get('date'),
           priority: f.get('priority'),
-          locationVerified: verified,
+          locationVerified: true,
         },
         order?.id,
       );
@@ -166,9 +176,28 @@ export function OrderForm({ order, onClose }: { order?: Order; onClose: () => vo
             <input
               name="externalId"
               required
-              maxLength={50}
-              defaultValue={order?.externalId}
-              placeholder="Sipariş numarası"
+              minLength={12}
+              maxLength={12}
+              inputMode="numeric"
+              pattern="[0-9]{12}"
+              title="Sipariş numarası tam 12 rakamdan oluşmalı."
+              value={externalId}
+              onPaste={(event) => {
+                event.preventDefault();
+                const digits = event.clipboardData.getData('text').replace(/[^0-9]/g, '');
+                const input = event.currentTarget;
+                const start = input.selectionStart ?? externalId.length;
+                const end = input.selectionEnd ?? start;
+                setExternalId(
+                  (externalId.slice(0, start) + digits + externalId.slice(end)).slice(0, 12),
+                );
+              }}
+              onChange={(event) => {
+                const digits = event.currentTarget.value.replace(/[^0-9]/g, '').slice(0, 12);
+                event.currentTarget.value = digits;
+                setExternalId(digits);
+              }}
+              placeholder="12 rakamlı sipariş numarası"
             />
           </Field>
           <Field label="Müşteri veya işletme">
@@ -189,20 +218,54 @@ export function OrderForm({ order, onClose }: { order?: Order; onClose: () => vo
                 minLength={5}
                 maxLength={250}
                 rows={2}
-                defaultValue={order?.address}
+                value={address}
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  setLocation(null);
+                }}
                 placeholder="Mahalle, cadde, bina numarası"
               />
             </Field>
           </div>
-          <Field label="Bölge / ilçe">
-            <input
+          <Field label="İl">
+            <select
+              name="city"
+              required
+              value={city}
+              onChange={(e) => {
+                setCity(e.target.value);
+                setDistrict('');
+                setLocation(null);
+              }}
+            >
+              <option value="">İl seçin</option>
+              {provinces.map((province) => (
+                <option key={province.name} value={province.name}>
+                  {province.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="İlçe">
+            <select
               name="district"
               required
-              minLength={2}
-              maxLength={80}
-              defaultValue={order?.district}
-              placeholder="Kadıköy"
-            />
+              value={district}
+              disabled={!city}
+              onChange={(e) => {
+                setDistrict(e.target.value);
+                setLocation(null);
+              }}
+            >
+              <option value="">İlçe seçin</option>
+              {(provinces.find((province) => province.name === city)?.districts ?? []).map(
+                (name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ),
+              )}
+            </select>
           </Field>
           <Field label="Teslimat tarihi">
             <input name="date" type="date" required defaultValue={order?.date ?? date} />
@@ -263,48 +326,19 @@ export function OrderForm({ order, onClose }: { order?: Order; onClose: () => vo
               <option value="high">Yüksek</option>
             </select>
           </Field>
-          <div className="form-section span-2">
-            <MapPin size={16} />
-            <strong>Teslimat koordinatları</strong>
-            <span>WGS84</span>
-          </div>
-          <Field label="Enlem">
-            <input
-              name="lat"
-              type="number"
-              required
-              min={-90}
-              max={90}
-              step="any"
-              defaultValue={order?.lat}
-              placeholder="40.99520"
-              onChange={() => setVerified(false)}
-            />
-          </Field>
-          <Field label="Boylam">
-            <input
-              name="lng"
-              type="number"
-              required
-              min={-180}
-              max={180}
-              step="any"
-              defaultValue={order?.lng}
-              placeholder="29.04350"
-              onChange={() => setVerified(false)}
-            />
-          </Field>
-          <label className="checkbox-label span-2">
-            <input
-              type="checkbox"
-              checked={verified}
-              onChange={(e) => setVerified(e.target.checked)}
-            />
-            <span>
-              Koordinatların teslimat adresini gösterdiğini kontrol ettim.
-              <small>Koordinatlar manuel girilir; konum doğruluğunu kontrol edin.</small>
-            </span>
-          </label>
+          <LocationField
+            title="Alıcı adresini haritadan seç"
+            address={[address, district, city].filter(Boolean).join(', ')}
+            value={location}
+            center={
+              order
+                ? { lat: order.lat, lng: order.lng }
+                : data.settings.depotName
+                  ? { lat: data.settings.depotLat, lng: data.settings.depotLng }
+                  : undefined
+            }
+            onChange={setLocation}
+          />
         </div>
         <div className="modal-footer">
           <Button variant="secondary" type="button" onClick={onClose}>

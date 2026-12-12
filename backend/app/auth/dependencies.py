@@ -71,6 +71,24 @@ def get_principal(request: Request, db: Session = Depends(get_db)) -> Principal:
         raise DomainError(401, "UNAUTHENTICATED", "Giriş yapmanız gerekiyor.") from None
 
 
+@dataclass(frozen=True)
+class ReadIdentity:
+    """Loaded scalars only: no ORM objects may reopen a DB connection during network I/O."""
+
+    user_id: str
+    org_id: str
+    session_id: str
+    role: Role
+
+
+def get_read_identity(request: Request) -> ReadIdentity:
+    # Open, authenticate and close inside one worker invocation. Returning an open
+    # session through multiple sync dependencies can also starve the thread pool.
+    with request.app.state.database.session_factory() as db:
+        p = get_principal(request, db)
+        return ReadIdentity(user_id=p.user.id, org_id=p.org_id, session_id=p.session.id, role=p.role)
+
+
 def authorize(principal: Principal, *roles: Role):
     if principal.role not in roles:
         raise DomainError(403, "FORBIDDEN", "Bu işlem için yetkiniz yok.")

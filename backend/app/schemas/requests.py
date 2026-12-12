@@ -154,7 +154,9 @@ class FrontendVehicle(Strict):
 
 
 class CanonicalOrder(Strict):
-    external_id: str = Field(min_length=1, max_length=64)
+    city: str = Field(default="", max_length=80)
+    district: str = Field(default="", max_length=80)
+    external_id: str = Field(pattern=r"^[0-9]{12}$")
     customer_name: str = Field(min_length=2, max_length=100)
     address_text: str = Field(min_length=5, max_length=250)
     location: Location
@@ -180,7 +182,9 @@ class CanonicalOrder(Strict):
 
 
 class OrderPatch(Strict):
-    external_id: str | None = Field(default=None, min_length=1, max_length=64)
+    city: str | None = Field(default=None, max_length=80)
+    district: str | None = Field(default=None, max_length=80)
+    external_id: str | None = Field(default=None, pattern=r"^[0-9]{12}$")
     customer_name: str | None = Field(default=None, min_length=2, max_length=100)
     address_text: str | None = Field(default=None, min_length=5, max_length=250)
     location: Location | None = None
@@ -206,8 +210,9 @@ class OrderPatch(Strict):
 
 
 class FrontendOrder(Strict):
+    city: str = Field(min_length=2, max_length=80)
     id: str | None = None
-    externalId: str = Field(min_length=1, max_length=64)
+    externalId: str = Field(pattern=r"^[0-9]{12}$")
     customer: str = Field(min_length=2, max_length=100)
     address: str = Field(min_length=5, max_length=250)
     district: str = Field(min_length=2, max_length=80)
@@ -318,7 +323,21 @@ class QuantumConfig(Strict):
     seed: int = Field(default=11, ge=0, le=2147483647)
 
 
-class RunCreate(Strict):
+class PlanningSelection(Strict):
+    vehicle_ids: list[UUID] | None = Field(default=None, exclude_if=lambda ids: ids is None)
+    order_ids: list[UUID] | None = Field(default=None, exclude_if=lambda ids: ids is None)
+
+    @field_validator("vehicle_ids", "order_ids")
+    @classmethod
+    def unique_ids(cls, value):
+        if value is not None:
+            if len(value) != len(set(value)):
+                raise ValueError("Seçilen kimlikler tekil olmalı.")
+            return sorted(value)
+        return value
+
+
+class RunCreate(PlanningSelection):
     kind: RunKind
     solver_mode: SolverMode
     base_plan_version_id: UUID | None = None
@@ -328,8 +347,13 @@ class RunCreate(Strict):
 
     @model_validator(mode="after")
     def compatible(self):
-        if (self.kind == RunKind.INITIAL_PLAN) != (self.solver_mode == SolverMode.PYVRP):
-            raise ValueError("İlk plan PYVRP ile oluşturulmalı.")
+        if self.kind == RunKind.INITIAL_PLAN:
+            if self.base_plan_version_id or self.trigger_event_id:
+                raise ValueError("İlk plan temel plan veya yeniden planlama olayı içeremez.")
+            if self.solver_mode not in {SolverMode.PYVRP, SolverMode.QAOA}:
+                raise ValueError("İlk plan için PYVRP veya QAOA seçin.")
+        elif self.solver_mode == SolverMode.PYVRP:
+            raise ValueError("PYVRP yalnız başlangıç planında kullanılabilir.")
         if self.kind == RunKind.REPLAN and (not self.base_plan_version_id or not self.trigger_event_id):
             raise ValueError("Yeniden planlama için temel sürüm ve olay gerekli.")
         if (self.solver_mode == SolverMode.QAOA) != bool(self.quantum_config):
@@ -353,7 +377,7 @@ class QaoaOptions(Strict):
     warm_start: bool = False
 
 
-class FrontendRun(Strict):
+class FrontendRun(PlanningSelection):
     base_plan_version: int = Field(ge=0)
     snapshot_id: str
     solver_mode: Literal["classical", "qaoa_statevector", "qaoa_noisy_simulator", "qpu"]
@@ -426,3 +450,8 @@ class DriverDelay(Strict):
 class DatasetCreate(Strict):
     name: str = Field(min_length=2, max_length=150)
     snapshot: dict[str, Any]
+
+
+class ChangePassword(Strict):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)

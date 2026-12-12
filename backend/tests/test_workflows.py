@@ -215,8 +215,8 @@ def test_driver_scope_seconds_and_idempotent_delivery(client, database, account)
 def test_csv_dry_run_and_atomic_failure(client, database):
     csv = "external_id,customer_name,address_text,lat,lng,weight_g,volume_cm3,window_start,window_end\n"
     day = str(today())
-    csv += "GOOD,Customer,Valid address,41,29,100,100," + day + "T09:00:00+03:00," + day + "T17:00:00+03:00\n"
-    csv += "BAD,Customer,Valid address,41,29,-1,100," + day + "T09:00:00+03:00," + day + "T17:00:00+03:00\n"
+    csv += "000000000001,Customer,Valid address,41,29,100,100," + day + "T09:00:00+03:00," + day + "T17:00:00+03:00\n"
+    csv += "000000000002,Customer,Valid address,41,29,-1,100," + day + "T09:00:00+03:00," + day + "T17:00:00+03:00\n"
     response = client.post("/api/orders/import?dry_run=true", files={"file": ("orders.csv", csv, "text/csv")})
     assert response.status_code == 200, response.text
     assert response.json()["valid_rows"] == 1 and len(response.json()["errors"]) == 1

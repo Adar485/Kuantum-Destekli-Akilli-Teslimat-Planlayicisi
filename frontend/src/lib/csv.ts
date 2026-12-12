@@ -5,6 +5,7 @@ export const CSV_COLUMNS = [
   'externalId',
   'customer',
   'address',
+  'city',
   'district',
   'lat',
   'lng',

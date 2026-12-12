@@ -149,6 +149,8 @@ def approve(db, p, identity, body):
     if body.vehicle_id and role != Role.DRIVER:
         raise DomainError(422, "VEHICLE_NOT_ALLOWED", "Araç yalnız sürücü hesabına atanabilir.")
     vehicle = scoped(db, Vehicle, str(body.vehicle_id), p.org_id) if body.vehicle_id else None
+    if vehicle and vehicle.deleted_at:
+        raise DomainError(404, "NOT_FOUND", "Araç bulunamadı.")
     if vehicle and vehicle.driver_user_id not in {None, user.id}:
         raise DomainError(409, "VEHICLE_ASSIGNED", "Araç başka bir sürücüye atanmış.")
     previous = db.scalar(select(Vehicle).where(Vehicle.org_id == p.org_id, Vehicle.driver_user_id == user.id))

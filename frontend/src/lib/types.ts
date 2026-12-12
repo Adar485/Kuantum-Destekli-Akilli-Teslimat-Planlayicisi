@@ -29,6 +29,7 @@ export interface Order {
   customer: string;
   address: string;
   district: string;
+  city?: string;
   lat: number;
   lng: number;
   weightKg: number;
@@ -43,6 +44,7 @@ export interface Order {
   priority: 'normal' | 'high';
 }
 export interface Vehicle {
+  deleted?: boolean;
   id: string;
   plate: string;
   name: string;
@@ -61,6 +63,11 @@ export interface Stop {
 }
 export interface Route {
   vehicleId: string;
+  vehicleColorIndex?: number | null;
+  startAt?: string;
+  endAt?: string;
+  remainingFrom?: string;
+  remainingDurationMinutes?: number;
   stops: Stop[];
   distanceKm: number;
   durationMinutes: number;
@@ -76,6 +83,8 @@ export interface Plan {
   changedAssignments: number;
 }
 export interface RunConfig {
+  vehicleIds?: string[];
+  orderIds?: string[];
   purpose?: 'planning' | 'experiment';
   datasetId?: string;
   warmStart?: boolean;

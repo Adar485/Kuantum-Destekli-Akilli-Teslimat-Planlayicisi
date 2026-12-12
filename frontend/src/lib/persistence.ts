@@ -25,6 +25,11 @@ const plan = z.object({
       stops: z.array(z.object({ orderId: z.string(), eta: z.string(), locked: z.boolean() })),
       distanceKm: z.number().nonnegative(),
       durationMinutes: z.number().nonnegative(),
+      vehicleColorIndex: z.number().int().nonnegative().nullish(),
+      startAt: z.iso.datetime().optional(),
+      endAt: z.iso.datetime().optional(),
+      remainingFrom: z.iso.datetime().optional(),
+      remainingDurationMinutes: z.number().nonnegative().optional(),
       geometry: z.array(z.tuple([z.number(), z.number()])).optional(),
     }),
   ),
@@ -33,6 +38,8 @@ const plan = z.object({
   changedAssignments: z.number().int().nonnegative(),
 });
 const config = z.object({
+  vehicleIds: z.array(z.string()).optional(),
+  orderIds: z.array(z.string()).optional(),
   purpose: z.enum(['planning', 'experiment']).optional(),
   warmStart: z.boolean().optional(),
   datasetId: z.string().optional(),
@@ -68,6 +75,7 @@ export const storedSchema: z.ZodType<AppState> = z
     ),
     vehicles: z.array(
       vehicleSchema.safeExtend({
+        deleted: z.boolean().optional(),
         id: z.string(),
         plate: z.string().min(2),
         color: z.string().regex(/^#[0-9a-f]{6}$/i),

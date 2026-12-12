@@ -59,7 +59,7 @@ class RunKind(StringEnum):
 TERMINAL = {RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED, RunStatus.STALE}
 TRANSITIONS = {
     RunStatus.QUEUED: {RunStatus.PREPARING, RunStatus.CANCELLED},
-    RunStatus.PREPARING: {RunStatus.GENERATING_PATCHES, RunStatus.SOLVING},
+    RunStatus.PREPARING: {RunStatus.GENERATING_PATCHES, RunStatus.BUILDING_QUBO, RunStatus.SOLVING},
     RunStatus.GENERATING_PATCHES: {RunStatus.BUILDING_QUBO, RunStatus.COMPLETED},
     RunStatus.BUILDING_QUBO: {RunStatus.SOLVING},
     RunStatus.SOLVING: {RunStatus.VALIDATING},

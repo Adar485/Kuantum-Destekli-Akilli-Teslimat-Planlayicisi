@@ -1,5 +1,14 @@
 'use client';
-import { useEffect, useId, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  cloneElement,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  type ButtonHTMLAttributes,
+} from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
@@ -157,10 +166,15 @@ export function Field({
   children: ReactNode;
   hint?: string;
 }) {
+  const labelId = useId();
   return (
     <label className="field">
-      <span>{label}</span>
-      {children}
+      <span id={labelId}>{label}</span>
+      {isValidElement(children) && typeof children.type === 'string'
+        ? cloneElement(children as ReactElement<{ 'aria-labelledby'?: string }>, {
+            'aria-labelledby': labelId,
+          })
+        : children}
       {hint && <small>{hint}</small>}
     </label>
   );
@@ -202,9 +216,12 @@ export function Modal({
     const scroll = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const shell = document.querySelector<HTMLElement>('.app-shell');
+    const wasInert = shell?.inert ?? false;
     if (shell) shell.inert = true;
     ref.current?.focus();
     const handler = (e: KeyboardEvent) => {
+      const dialogs = document.querySelectorAll('[data-app-modal]');
+      if (dialogs[dialogs.length - 1] !== ref.current) return;
       if (e.key === 'Escape') closeRef.current();
       if (e.key === 'Tab') {
         const els = Array.from(
@@ -232,7 +249,7 @@ export function Modal({
     document.addEventListener('keydown', handler);
     return () => {
       document.body.style.overflow = scroll;
-      if (shell) shell.inert = false;
+      if (shell) shell.inert = wasInert;
       document.removeEventListener('keydown', handler);
       previous?.focus();
     };
@@ -246,6 +263,7 @@ export function Modal({
     >
       <div
         className={`modal ${wide ? 'modal-wide' : ''}`}
+        data-app-modal
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}

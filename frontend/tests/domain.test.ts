@@ -108,6 +108,11 @@ test('state persistence rejects corruption and broken references', () => {
   s.plan.routes[0].stops[0].orderId = 'does-not-exist';
   assert.equal(parseStoredState(JSON.stringify(s)), null);
 });
+test('state persistence keeps the fleet color of a single visible route', () => {
+  const s = createSeed();
+  s.plan.routes = [{ ...s.plan.routes[0], vehicleColorIndex: 1 }];
+  assert.equal(parseStoredState(JSON.stringify(s))?.plan.routes[0].vehicleColorIndex, 1);
+});
 test('drafts and run history survive a validated storage round trip', () => {
   const s = createSeed();
   s.draft = buildPreviewPlan(s, config).plan;

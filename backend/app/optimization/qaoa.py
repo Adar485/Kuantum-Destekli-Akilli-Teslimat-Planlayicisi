@@ -22,38 +22,43 @@ def circuit(model, params, warm=False):
     qc = QuantumCircuit(model.n)
     theta = None
     if warm:
-        # Greedy feasible seed only: the exact optimum is never used to initialise QAOA.
-        bits = [0] * model.n
-        used = set()
-        changes = 0
-        covered = set()
-        for index, patch in sorted(enumerate(model.pool["patches"]), key=lambda pair: pair[1]["delta_cost"]):
-            if (
-                used.intersection(patch["affected_vehicle_ids"])
-                or changes + patch["changed_assignments"] > model.pool["budget"]
+        # Heuristic seed only: the exact optimum is never used to initialise QAOA.
+        if hasattr(model, "warm_start_bits"):
+            bits = model.warm_start_bits()
+        else:
+            bits = [0] * model.n
+            used = set()
+            changes = 0
+            covered = set()
+            for index, patch in sorted(
+                enumerate(model.pool["patches"]), key=lambda pair: pair[1]["delta_cost"]
             ):
-                continue
-            if covered.intersection(patch["covered_new_order_ids"]):
-                continue
-            if (
-                patch["delta_cost"] >= 0
-                and not patch["covered_new_order_ids"]
-                and not set(patch["affected_vehicle_ids"]).intersection(model.pool["broken_vehicles"])
-            ):
-                continue
-            bits[index] = 1
-            used.update(patch["affected_vehicle_ids"])
-            covered.update(patch["covered_new_order_ids"])
-            changes += patch["changed_assignments"]
-        start = len(model.pool["patches"])
-        for i, identity in enumerate(model.pool["new_orders"]):
-            bits[start + i] = int(identity not in covered)
-        remaining = model.pool["budget"] - changes
-        for i in reversed(range(len(model.slack_weights))):
-            weight = model.slack_weights[i]
-            if weight <= remaining:
-                bits[start + len(model.pool["new_orders"]) + i] = 1
-                remaining -= weight
+                if (
+                    used.intersection(patch["affected_vehicle_ids"])
+                    or changes + patch["changed_assignments"] > model.pool["budget"]
+                ):
+                    continue
+                if covered.intersection(patch["covered_new_order_ids"]):
+                    continue
+                if (
+                    patch["delta_cost"] >= 0
+                    and not patch["covered_new_order_ids"]
+                    and not set(patch["affected_vehicle_ids"]).intersection(model.pool["broken_vehicles"])
+                ):
+                    continue
+                bits[index] = 1
+                used.update(patch["affected_vehicle_ids"])
+                covered.update(patch["covered_new_order_ids"])
+                changes += patch["changed_assignments"]
+            start = len(model.pool["patches"])
+            for i, identity in enumerate(model.pool["new_orders"]):
+                bits[start + i] = int(identity not in covered)
+            remaining = model.pool["budget"] - changes
+            for i in reversed(range(len(model.slack_weights))):
+                weight = model.slack_weights[i]
+                if weight <= remaining:
+                    bits[start + len(model.pool["new_orders"]) + i] = 1
+                    remaining -= weight
         theta = [2 * math.asin(math.sqrt(0.75 if bit else 0.25)) for bit in bits]
         for i, value in enumerate(theta):
             qc.ry(value, i)
@@ -78,7 +83,52 @@ def circuit(model, params, warm=False):
 
 
 def logical_counts(raw):
-    return {bitstring.replace(" ", "")[::-1]: int(value) for bitstring, value in raw.items()}
+    if not isinstance(raw, dict) or any(not isinstance(key, str) for key in raw):
+        raise ValueError("QUANTUM_COUNTS_INVALID")
+    counts = {bitstring.replace(" ", "")[::-1]: value for bitstring, value in raw.items()}
+    if len(counts) != len(raw):
+        raise ValueError("QUANTUM_COUNTS_INVALID")
+    return counts
+
+
+def checked_counts(counts, n, shots):
+    """Validate logical-order binary counts before evaluating any measured state."""
+    if not isinstance(counts, dict) or not counts:
+        raise ValueError("QUANTUM_COUNTS_INVALID")
+    if any(
+        not isinstance(key, str)
+        or len(key) != n
+        or set(key) - {"0", "1"}
+        or isinstance(value, bool)
+        or not isinstance(value, (int, np.integer))
+        or value < 0
+        for key, value in counts.items()
+    ):
+        raise ValueError("QUANTUM_COUNTS_INVALID")
+    if sum(counts.values()) != shots:
+        raise ValueError("QUANTUM_COUNTS_INVALID")
+    return {key: int(value) for key, value in counts.items() if value}
+
+
+def wait_aer(job, deadline, check):
+    """Poll cancellation/time while Aer works; cancellation is best effort."""
+    try:
+        while not job.in_final_state():
+            check()
+            if time.perf_counter() >= deadline:
+                raise ValueError("COMPUTE_BUDGET_EXCEEDED")
+            time.sleep(min(0.05, max(0, deadline - time.perf_counter())))
+        check()
+        remaining = deadline - time.perf_counter()
+        if remaining <= 0:
+            raise ValueError("COMPUTE_BUDGET_EXCEEDED")
+        return job.result(timeout=remaining)
+    except BaseException:
+        try:
+            job.cancel()
+        except Exception:
+            pass
+        raise
 
 
 def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=None):
@@ -86,6 +136,10 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         raise ValueError("QUBIT_BUDGET_EXCEEDED")
     started = time.perf_counter()
     deadline = started + seconds
+    # Leave time for final sampling, feasibility checks and diagnostic bookkeeping.
+    optimization_deadline = deadline - min(15.0, max(1.0, seconds * 0.30))
+    last_evaluation_seconds = 0.0
+    best_probabilities = None
     rng = np.random.default_rng(config["seed"])
     mode = config["backend"]
     p = config["p"]
@@ -102,17 +156,23 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         noise = NoiseModel()
         noise.add_all_qubit_quantum_error(depolarizing_error(0.001, 1), ["rz", "sx", "x"])
         noise.add_all_qubit_quantum_error(depolarizing_error(0.01, 2), ["cx"])
-    backend = AerSimulator(
-        noise_model=noise,
-        seed_simulator=config["seed"],
-        max_parallel_threads=1,
-        basis_gates=["rz", "sx", "x", "cx"],
+    backend = (
+        None
+        if mode == "qpu"
+        else AerSimulator(
+            noise_model=noise,
+            seed_simulator=config["seed"],
+            max_parallel_threads=1,
+            basis_gates=["rz", "sx", "x", "cx"],
+        )
     )
-    bits, energies = all_energies(model)
+    reference = config.get("reference_diagnostics")
+    reference = mode == "statevector" if reference is None else bool(reference)
+    bits, energies = all_energies(model) if mode == "statevector" or reference else (None, None)
 
     def guard():
         check()
-        if time.perf_counter() > deadline:
+        if time.perf_counter() + last_evaluation_seconds >= optimization_deadline:
             raise BudgetReached()
 
     def sample(params, shots):
@@ -125,7 +185,10 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         if mode == "qpu":
             if qpu is None:
                 raise ValueError("QPU_NOT_CONFIGURED")
-            return qpu(qc, shots, max(1, deadline - time.perf_counter()))
+            remaining = deadline - time.perf_counter()
+            if remaining <= 0:
+                raise ValueError("COMPUTE_BUDGET_EXCEEDED")
+            return checked_counts(qpu(qc, shots, remaining), model.n, shots)
         compiled = transpile(
             qc,
             backend,
@@ -133,23 +196,26 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
             seed_transpiler=config["seed"],
         )
         transpile_ms += (time.perf_counter() - begin) * 1000
-        raw = (
-            backend.run(compiled, shots=shots, seed_simulator=config["seed"] + n_evaluations)
-            .result()
-            .get_counts()
-        )
-        return logical_counts(raw)
+        check()
+        if time.perf_counter() >= deadline:
+            raise ValueError("COMPUTE_BUDGET_EXCEEDED")
+        job = backend.run(compiled, shots=shots, seed_simulator=config["seed"] + n_evaluations)
+        raw = wait_aer(job, deadline, check).get_counts()
+        return checked_counts(logical_counts(raw), model.n, shots)
 
     def objective(params):
         nonlocal n_evaluations, used_shots, best_params, best_value, build_ms
+        nonlocal last_evaluation_seconds, best_probabilities
         guard()
+        evaluation_started = time.perf_counter()
         if mode != "statevector" and used_shots + eval_shots + final_shots > max_total_shots:
             raise BudgetReached()
         if mode == "statevector":
             begin = time.perf_counter()
             state = Statevector.from_instruction(circuit(model, params, config.get("warm_start", False)))
             build_ms += (time.perf_counter() - begin) * 1000
-            value = float(np.dot(state.probabilities(), energies))
+            probabilities = state.probabilities()
+            value = float(np.dot(probabilities, energies))
         else:
             counts = sample(params, eval_shots)
             used_shots += eval_shots
@@ -160,6 +226,9 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         if value < best_value:
             best_value = value
             best_params = np.asarray(params).copy()
+            if mode == "statevector":
+                best_probabilities = probabilities
+        last_evaluation_seconds = time.perf_counter() - evaluation_started
         return value
 
     optimize_started = time.perf_counter()
@@ -186,8 +255,19 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
     sample_ms = (time.perf_counter() - sample_started) * 1000
     feasible = [list(map(int, key)) for key in counts if model.feasible(list(map(int, key)))]
     best = min(feasible, key=model.objective) if feasible else None
-    exact_values = [model.objective(state) for state in bits if model.feasible(state)]
-    optimum = min(exact_values) if exact_values else None
+    # Reference-optimum diagnostics are optional; they must not consume the time
+    # reserved for retaining the measured solution. Never use partial enumeration
+    # as an exact optimum and never select unmeasured classical states as a result.
+    diagnostic_deadline = deadline - min(2.0, max(0.25, seconds * 0.05))
+    valid_states = []
+    diagnostics_complete = reference
+    for index, state in enumerate(bits if reference else []):
+        if index % 256 == 0 and time.perf_counter() >= diagnostic_deadline:
+            diagnostics_complete = False
+            break
+        if model.feasible(state):
+            valid_states.append((index, model.objective(state)))
+    optimum = min((value for _, value in valid_states), default=None) if diagnostics_complete else None
 
     def optimal(key):
         state = list(map(int, key))
@@ -199,21 +279,16 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         else None
     )
     if mode == "statevector" and optimum is not None:
-        probabilities = Statevector.from_instruction(
-            circuit(model, best_params, config.get("warm_start", False))
-        ).probabilities()
         prob_optimal = float(
-            sum(
-                probabilities[i]
-                for i, state in enumerate(bits)
-                if model.feasible(state) and abs(model.objective(state) - optimum) < 1e-7
-            )
+            sum(best_probabilities[i] for i, value in valid_states if abs(value - optimum) < 1e-7)
         )
-    compiled = transpile(
-        circuit(model, best_params, config.get("warm_start", False)),
-        basis_gates=["rz", "sx", "x", "cx"],
-        seed_transpiler=config["seed"],
-    )
+    compiled = circuit(model, best_params, config.get("warm_start", False))
+    if mode != "qpu":
+        compiled = transpile(compiled, basis_gates=["rz", "sx", "x", "cx"], seed_transpiler=config["seed"])
+
+    check()
+    if time.perf_counter() > deadline:
+        raise ValueError("COMPUTE_BUDGET_EXCEEDED")
     return {
         "bits": best,
         "objective": model.objective(best) if best is not None else None,
@@ -248,6 +323,8 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         },
         "metrics": {
             "total_shots": used_shots,
+            "optimality_diagnostics_complete": diagnostics_complete,
+            "optimality_diagnostics_requested": reference,
             "circuit_depth": compiled.depth(),
             "two_qubit_gate_count": sum(
                 instruction.operation.num_qubits == 2 for instruction in compiled.data
@@ -255,3 +332,27 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
             "noise_model": "depolarizing_1q_0.001_2q_0.01" if mode == "noisy" else None,
         },
     }
+
+
+def solve_configured_qaoa(model, config, max_shots, seconds, check, settings):
+    """Shared simulation/QPU dispatch for initial planning and replanning."""
+    configured_started = time.perf_counter()
+    provider = None
+    if config["backend"] == "qpu":
+        from .ibm import IBMRunner
+
+        provider = IBMRunner(settings, check)
+    remaining = seconds - (time.perf_counter() - configured_started)
+    if remaining <= 0:
+        raise ValueError("COMPUTE_BUDGET_EXCEEDED")
+    result = solve_qaoa(model, config, max_shots, remaining, check, provider)
+    if provider:
+        result["quantum"]["provider_job_id"] = provider.job_ids[-1] if provider.job_ids else None
+        result["metrics"].update(
+            provider_job_ids=provider.job_ids,
+            circuit_depth=provider.circuit_depth,
+            two_qubit_gate_count=provider.two_qubit_gate_count,
+            allocated_qubits=provider.allocated_qubits,
+        )
+        result["quantum"]["timing"]["transpile_ms"] += provider.transpile_ms
+    return result

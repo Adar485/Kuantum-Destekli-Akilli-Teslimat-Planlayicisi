@@ -23,6 +23,7 @@ from app.database.models import (
     Experiment,
 )
 from app.domain.enums import RunStatus, RunKind, SolverMode, TERMINAL, can_transition
+from app.domain.errors import optimization_error_message
 from app.optimization.routing import pyvrp_assign
 from app.optimization.validation import build_routes, validate
 from app.optimization.patches import generate_pool, apply_selection, canonical_hash
@@ -32,6 +33,16 @@ from app.services.matrices import matrix_for
 from app.services.plans import save_draft
 
 log = logging.getLogger(__name__)
+
+
+def record_quantum_execution(db, org_id, identity, quantum):
+    """The unique row describes one genuine circuit, never a sum; prefer last selected."""
+    row = db.scalar(select(QuantumExecution).where(QuantumExecution.run_id == identity))
+    if row is None:
+        db.add(QuantumExecution(org_id=org_id, run_id=identity, **quantum))
+    else:
+        for key, value in quantum.items():
+            setattr(row, key, value)
 
 
 class Stopped(Exception):
@@ -64,7 +75,12 @@ class Worker:
                 run.error_message = "İşçi bağlantısı kesildi."
                 run.finished_at = utcnow()
                 db.add(
-                    RunEvent(org_id=run.org_id, run_id=run.id, status=run.status, message=run.error_message)
+                    RunEvent(
+                        org_id=run.org_id,
+                        run_id=run.id,
+                        status=run.status,
+                        message=run.error_message,
+                    )
                 )
             dependency = aliased(OptimizationRun)
             waiting_for_quantum = exists(
@@ -143,6 +159,7 @@ class Worker:
                 budget = run.change_budget or 0
                 quantum = copy.deepcopy(run.quantum_config)
                 experiment_id = run.experiment_id
+                dataset_id = run.dataset_id
             deadline = started + config.get("seconds", 60)
 
             def check():
@@ -153,7 +170,19 @@ class Worker:
                 if time.monotonic() > deadline:
                     raise BudgetExceeded()
 
+            finalization_reserve = min(5.0, max(1.0, config.get("seconds", 60) * 0.1))
+
+            def solver_seconds():
+                check()
+                remaining = deadline - time.monotonic() - finalization_reserve
+                if remaining <= 0:
+                    raise BudgetExceeded()
+                return remaining
+
             source["matrix"] = matrix_for(self.database, org_id, source)
+            if source.get("selection_changed"):
+                from app.optimization.validation import assignments_from_routes
+                source["base_routes"] = build_routes(source, assignments_from_routes(source["base_routes"]))
             check()
             with self.database.transaction() as db:
                 run = db.get(OptimizationRun, identity)
@@ -169,19 +198,74 @@ class Worker:
             deferred = []
             changes = 0
             outcome = "NO_FEASIBLE_SELECTION"
-            if kind == RunKind.INITIAL_PLAN:
+            append_replan = False
+            if kind == RunKind.REPLAN and mode == SolverMode.QAOA and not experiment_id and not dataset_id:
+                from app.optimization.append_replan import needs_append_replan
+
+                append_replan = needs_append_replan(source, budget, config.get("max_qubits", 16))
+            if kind == RunKind.INITIAL_PLAN and mode == SolverMode.PYVRP:
                 self.phase(
                     identity,
                     RunStatus.SOLVING,
                     "PyVRP ile kapasite ve zaman pencereli başlangıç planı çözülüyor.",
                 )
                 assignments, deferred = pyvrp_assign(
-                    source, min(5, max(0.1, deadline - time.monotonic() - 1)), check=check
+                    source,
+                    min(5, max(0.1, deadline - time.monotonic() - 1)),
+                    check=check,
                 )
                 routes = build_routes(source, assignments)
                 outcome = "ORDERS_DEFERRED" if deferred else "IMPROVED"
                 if not routes:
                     outcome = "NO_FEASIBLE_SELECTION"
+            elif kind == RunKind.INITIAL_PLAN or append_replan:
+                from app.optimization.initial_planning import solve_initial
+                from app.optimization.qaoa import solve_configured_qaoa
+
+                self.phase(
+                    identity,
+                    RunStatus.BUILDING_QUBO,
+                    "Siparişler doğrudan QAOA için kübit sınırına uygun gruplara hazırlanıyor.",
+                )
+                self.phase(
+                    identity,
+                    RunStatus.SOLVING,
+                    "QAOA araç ve durak sırasını arıyor; gerekirse depoda yeniden yükleme dalgaları oluşturuluyor.",
+                )
+
+                def completed_partition(part_metrics, quantum_execution):
+                    metrics.update(part_metrics)
+                    with self.database.transaction() as db:
+                        observed = db.scalar(
+                            select(OptimizationRun).where(OptimizationRun.id == identity).with_for_update()
+                        )
+                        if observed.status in TERMINAL:
+                            raise Stopped()
+                        observed.metrics = copy.deepcopy(metrics)
+                        if quantum_execution:
+                            record_quantum_execution(db, org_id, identity, quantum_execution)
+
+                selected_initial_solver = solve_initial
+                if append_replan:
+                    from app.optimization.append_replan import solve_append_replan
+
+                    selected_initial_solver = solve_append_replan
+                result = selected_initial_solver(
+                    source,
+                    quantum,
+                    config.get("max_qubits", 16),
+                    config.get("max_shots", 45056),
+                    solver_seconds(),
+                    check,
+                    lambda model, part_config, shots, seconds, guard: solve_configured_qaoa(
+                        model, part_config, shots, seconds, guard, get_settings()
+                    ),
+                    completed_partition,
+                )
+                metrics.update(result["metrics"])
+                routes = result["routes"]
+                if routes:
+                    outcome = "IMPROVED"
             else:
                 self.phase(
                     identity,
@@ -252,29 +336,16 @@ class Worker:
                 if model.n == 0:
                     result = {"bits": [], "counts": {}, "objective": 0}
                 elif mode == SolverMode.QAOA:
-                    from app.optimization.qaoa import solve_qaoa
+                    from app.optimization.qaoa import solve_configured_qaoa
 
-                    provider = None
-                    if quantum["backend"] == "qpu":
-                        from app.optimization.ibm import IBMRunner
-
-                        provider = IBMRunner(get_settings(), check)
-                    result = solve_qaoa(
-                        model, quantum, config.get("max_shots", 45056), remaining, check, provider
+                    result = solve_configured_qaoa(
+                        model,
+                        quantum,
+                        config.get("max_shots", 45056),
+                        solver_seconds(),
+                        check,
+                        get_settings(),
                     )
-                    if provider:
-                        result["quantum"]["provider_job_id"] = (
-                            provider.job_ids[-1] if provider.job_ids else None
-                        )
-                        result["metrics"]["provider_job_ids"] = provider.job_ids
-                        result["metrics"].update(
-                            {
-                                "circuit_depth": provider.circuit_depth,
-                                "two_qubit_gate_count": provider.two_qubit_gate_count,
-                                "allocated_qubits": provider.allocated_qubits,
-                            }
-                        )
-                        result["quantum"]["timing"]["transpile_ms"] += provider.transpile_ms
                 else:
                     shots = config.get("max_shots", 45056)
                     # Match the actual QAOA sampling effort for completed same-seed controls.
@@ -295,14 +366,26 @@ class Worker:
                                 shots = reference.metrics.get("total_shots", shots)
                                 metrics["sampling_reference_run_id"] = reference.id
                     metrics["requested_samples"] = shots
-                    result = classical(model, mode.value, shots, config.get("seed", 11), remaining, check)
+                    result = classical(
+                        model,
+                        mode.value,
+                        shots,
+                        config.get("seed", 11),
+                        remaining,
+                        check,
+                    )
                 metrics.update(result.get("metrics", {}))
                 metrics["sample_count"] = sum(result.get("counts", {}).values())
                 if result.get("quantum"):
                     metrics.update(
                         {
                             key: result["quantum"][key]
-                            for key in ("raw_feasible_rate", "prob_optimal", "n_evaluations", "best_energy")
+                            for key in (
+                                "raw_feasible_rate",
+                                "prob_optimal",
+                                "n_evaluations",
+                                "best_energy",
+                            )
                         }
                     )
                 elif mode != SolverMode.EXACT and metrics["sample_count"]:
@@ -321,7 +404,7 @@ class Worker:
                     baseline = pool["rho"] * len(pool["new_orders"])
                     outcome = (
                         "IMPROVED"
-                        if pool["broken_vehicles"] or result["objective"] < baseline - 1e-8
+                          if source.get("selection_changed") or pool["broken_vehicles"] or result["objective"] < baseline - 1e-8
                         else "NO_IMPROVEMENT"
                     )
                     if deferred:
@@ -334,7 +417,9 @@ class Worker:
                     raise Stopped()
                 observed.metrics = metrics
                 if result and result.get("quantum"):
-                    db.add(QuantumExecution(org_id=org_id, run_id=identity, **result["quantum"]))
+                    record_quantum_execution(db, org_id, identity, result["quantum"])
+            if result and result.get("error_code"):
+                raise ValueError(result["error_code"])
             self.phase(
                 identity,
                 RunStatus.VALIDATING,
@@ -350,7 +435,7 @@ class Worker:
                 from app.services.geometry import road_geometry
 
                 for route in routes:
-                    if deadline - time.monotonic() < 1:
+                    if deadline - time.monotonic() <= finalization_reserve:
                         break
                     route["road_geometry"] = road_geometry(source, route, min(2, deadline - time.monotonic()))
             check()
@@ -419,10 +504,17 @@ class Worker:
                     run.status = RunStatus.FAILED
                     run.finished_at = utcnow()
                     run.error_code = code
-                    run.error_message = "Optimizasyon tamamlanamadı; işçi günlüğünü kontrol edin."
+                    run.error_message = optimization_error_message(code)
+                    run.timing = {
+                        "worker_ms": (time.monotonic() - started) * 1000,
+                        "total_ms": (utcnow() - run.created_at).total_seconds() * 1000,
+                    }
                     db.add(
                         RunEvent(
-                            org_id=run.org_id, run_id=identity, status=run.status, message=run.error_message
+                            org_id=run.org_id,
+                            run_id=identity,
+                            status=run.status,
+                            message=run.error_message,
                         )
                     )
         finally:

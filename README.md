@@ -4,7 +4,7 @@
 
 QUANTUM; siparişleri, araç kapasitesini, teslimat zaman aralıklarını ve gün içindeki değişiklikleri tek çalışma alanında yöneten bir web uygulamasıdır. Bir işletmenin günlük araç–sipariş–rota planını oluşturur; yeni sipariş, iptal veya gecikme geldiğinde mevcut taahhütleri ve fiziksel paket konumunu koruyarak yeniden planlama yapar.
 
-Başlangıç planı **PyVRP** ile hazırlanır. Yeniden planlamada uygulanabilir rota yamaları üretilir; hangi yamaların birlikte seçileceği **QUBO** olarak modellenir ve **QAOA / warm-start QAOA**, tam sayım, tavlama veya rastgele örnekleme ile çözülür. Sonuçlar bağımsız doğrulamadan geçer ve yönetici yayımlayana kadar taslak olarak kalır.
+Başlangıç planı seçime göre **PyVRP** veya doğrudan **QAOA / warm-start QAOA** ile hazırlanır. QAOA ilk planda klasik rota çözümü gerektirmez; araç–durak sırası QUBO’sunu çözer; büyük girdileri ortak süre/atış bütçesi altında alt problemlere ayırabilir ve depoda yeniden yükleme turları oluşturabilir. Yeniden planlamada uygulanabilir rota yamaları üretilir; hangi yamaların birlikte seçileceği **QUBO** olarak modellenir ve **QAOA / warm-start QAOA**, tam sayım, tavlama veya rastgele örnekleme ile çözülür. Sonuçlar bağımsız doğrulamadan geçer ve yönetici yayımlayana kadar taslak olarak kalır.
 
 ## Proje yapısı
 
@@ -107,8 +107,12 @@ flowchart TD
   F --> A["FastAPI · oturum · roller · API sözleşmesi"]
   A --> DB["PostgreSQL / PostGIS"]
   DB --> W["Ayrı Python işçisi"]
-  W --> C["PyVRP / uygulanabilir rota yamaları"]
-  C --> Q["QUBO → Ising"]
+  W --> C["İsteğe bağlı klasik ilk plan: PyVRP"]
+  W --> I["İlk kuantum planı: araç ve durak kararları"]
+  W --> R["Yeniden planlama: uygulanabilir rota yamaları"]
+  I --> Q["QUBO → Ising"]
+  R --> Q
+  C --> V
   Q --> S["QAOA / warm-start / klasik kontroller"]
   S --> V["Bağımsız rota ve sürüm doğrulaması"]
   V --> D["Plan taslağı"]
@@ -123,7 +127,8 @@ flowchart TD
 
 Araştırma odağımız, dinamik araç rotalamada **açık değişiklik bütçesi altında, taahhütleri koruyan kuantum destekli rota onarımıdır**.
 
-- Kuantum modeline tüm rotalama problemini taşımak yerine doğrulanmış rota yamalarının birlikte seçimini veriyoruz.
+- İlk planlamada küçük araç–sipariş problemlerini doğrudan QAOA ile çözüyoruz; klasik başlangıç zorunluluğu yoktur.
+- Yeniden planlamada doğrulanmış rota yamalarının birlikte seçimini kuantum modeline veriyoruz.
 - Yeni siparişin açıkça ertelenmesini, araç çatışmalarını ve değişiklik bütçesini aynı QUBO'da modelliyoruz.
 - Yüklenmiş paketleri başka araca aktarmayı ve kilitli/teslim edilmiş durakların bozulmasını engelliyoruz; yeni yük için depoya dönüş dalgası kullanıyoruz.
 - Karşılaştırmalı deneylerde aynı snapshot ve aynı kalıcı aday havuzunu kullanıyoruz. Rastgele örnekleme ve tavlama kontrolleri, tamamlanan aynı tohumlu QAOA çalıştırmasının gerçek örnekleme sayısını referans alıyor.
@@ -133,9 +138,13 @@ Bunlar uygulanmış araştırma mekanizmalarıdır; akademik özgünlük ve perf
 
 ## Belgeler ve doğrulama
 
+- [Sipariş, araç, iş geçmişi ve profil güncellemeleri](docs/OPERATIONS_UPDATES.md)
+- [Yollar üzerinde rota gösterimi](docs/ROAD_ROUTES.md)
 - [API uçları](docs/API.md) ve [OpenAPI JSON](docs/openapi.json)
 - [Veritabanı ilişkileri](docs/DATABASE.md) ve [alan sözlüğü](docs/DATABASE_FIELDS.md)
 - [Kuantum akışının ayrıntıları](docs/QUANTUM.md)
+- [İlk planın doğrudan QAOA ile hesaplanması](docs/INITIAL_QUANTUM.md)
+- [Kuantum ve harita güncellemesinin kapsamı](docs/QUANTUM_READYNESS.md)
 - [PDF ile uygulama eşleştirmesi](docs/BACKEND_COVERAGE.md)
 - [Testleri çalıştırma](backend/README.md#testler)
 - [Doğrulama sonuçları ve dış servis sınırları](docs/VALIDATION.md)
@@ -147,6 +156,8 @@ npm test
 npm run build
 ```
 
-Yerel simülasyon sınırı **16 mantıksal kübit**tir. Büyük olay kümeleri daha küçük yerel problemlere ayrılmalıdır; sınırı aşan QUBO sessizce küçültülmez. OSRM bulunamazsa PostGIS mesafesine dayalı yaklaşık matris kullanılır ve kaynağı sonuçta belirtilir. IBM cihazı için ayrı paket, hesap ve açık sunucu etkinleştirmesi gerekir.
+Sipariş numaraları **tam 12 rakamdır**; il ve ilçe bağlı listelerden seçilir. Sipariş ve depo konumları **haritadan seçilir**; enlem ve boylam alanlarını elle doldurmak gerekmez. Açık adresi yazın, haritadan bina girişini seçip **Bu konumu kullan** ile onaylayın. Adres değişirse konumu yeniden seçin. Adres araması için backend `.env` dosyasında `GEOAPIFY_API_KEY` gerekir; haritadan elle seçim adres aramasından bağımsızdır. [Harita kurulumu ve kullanım ayrıntıları](docs/MAP_LOCATION_SELECTION.md).
+
+Yerel simülasyon sınırı **16 mantıksal kübit**tir. İlk plan büyük girdileri otomatik alt problemlere ayırır. Büyük operasyonel QAOA yeniden planlamasında mevcut atamaları koruyan ek-tur politikası bulunur; araştırma QUBO’ları 16 kübit sınırı içinde kalır. Hiçbir sipariş sessizce düşürülmez; her bölüm ve toplam kaynak kullanımı kaydedilir. OSRM bulunamazsa PostGIS mesafesine dayalı yaklaşık matris kullanılır ve kaynağı sonuçta belirtilir. IBM cihazı için ayrı paket, hesap ve açık sunucu etkinleştirmesi gerekir.
 
 Tasarım dayanağı: **Quantum_SmartDelivery_Planner_Proje_Dokumani.pdf**, sürüm 2.0, 142 sayfa. Mevcut Next.js frontend'i ve e-posta/şifre akışları korunmuştur. Son kullanıcı kararıyla roller ADMIN ve DRIVER olarak birleştirilmiştir; eski rapordaki rol ayrımları güncel uygulama için geçerli değildir.

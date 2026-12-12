@@ -7,7 +7,8 @@ export const orderSchema = z
     externalId: z.string().trim().min(1, 'Sipariş numarası gerekli.').max(50),
     customer: z.string().trim().min(2, 'Müşteri adı gerekli.').max(100),
     address: z.string().trim().min(5, 'Teslimat adresini girin.').max(250),
-    district: z.string().trim().min(2, 'Bölge gerekli.').max(80),
+    city: z.string().default(''),
+    district: z.string().trim().min(2, 'İlçe gerekli.').max(80),
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180),
     weightKg: z.number().positive('Ağırlık sıfırdan büyük olmalı.').max(100000),
@@ -42,6 +43,8 @@ export function validateOrder(input: unknown, existing: Order[], excludeId?: str
   const result = orderSchema.safeParse(input);
   if (!result.success)
     return { success: false as const, errors: result.error.issues.map((i) => i.message) };
+  if (!/^[0-9]{12}$/.test(result.data.externalId))
+    return { success: false as const, errors: ['Sipariş numarası tam 12 rakamdan oluşmalı.'] };
   if (
     existing.some(
       (o) =>

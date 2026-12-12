@@ -1,3 +1,4 @@
+from app.optimization.patches import apply_selection
 from app.optimization.routing import pyvrp_assign
 from app.optimization.validation import build_routes, validate
 
@@ -127,3 +128,81 @@ def test_no_active_customers_does_not_call_an_empty_solver():
     for order in snapshot["orders"]:
         order["status"] = "CANCELLED"
     assert pyvrp_assign(snapshot) == ({}, [])
+
+
+def test_replan_schedules_unstarted_base_and_new_vehicle_from_snapshot_time():
+    snapshot = source()
+    snapshot["vehicles"].append({**snapshot["vehicles"][0], "id": "v2"})
+    snapshot["base_routes"] = build_routes(snapshot, {"v": [["a"]]})
+    snapshot.update(kind="REPLAN", now="2026-12-01T10:46:00Z")
+
+    routes = build_routes(snapshot, {"v": [["a"]], "v2": [["b"]]})
+
+    assert [r["start_at"] for r in routes] == ["2026-12-01T10:46:00+00:00"] * 2
+    assert routes[0]["stops"][0]["departure_at"] == "2026-12-01T10:56:00+00:00"
+    assert validate(snapshot, routes, [], 0) == ([], 0)
+
+
+def test_replan_selection_refreshes_an_untouched_overdue_wave():
+    snapshot = source()
+    snapshot["base_routes"] = build_routes(snapshot, {"v": [["a"], ["b"]]})
+    snapshot.update(kind="REPLAN", now="2026-12-01T13:46:00+03:00")
+    assert snapshot["base_routes"][-1]["end_at"] < snapshot["now"]
+
+    routes, deferred = apply_selection(snapshot, {"patches": [], "new_orders": []}, [])
+
+    assert routes[0]["start_at"] == snapshot["now"]
+    assert routes[1]["start_at"] == routes[0]["end_at"]
+    assert validate(snapshot, routes, deferred, 0) == ([], 0)
+
+
+def test_started_wave_preserves_delivery_before_replan_and_does_not_repeat_vehicle_delay():
+    snapshot = source()
+    snapshot["vehicles"][0].update(capacity_weight_g=3000, capacity_volume_cm3=3000)
+    snapshot["orders"].append({**snapshot["orders"][1], "id": "c"})
+    snapshot["orders"][1]["ready_at"] = None
+    for key in ("distances_m", "durations_s"):
+        matrix = snapshot["matrix"][key]
+        for row in matrix:
+            row.append(row[2])
+        matrix.append(matrix[2].copy())
+    snapshot["base_routes"] = build_routes(snapshot, {"v": [["a", "b"]]})
+    first = snapshot["base_routes"][0]["stops"][1]
+    first.update(delivered_at="2026-12-01T13:44:00+03:00", is_locked=True)
+    snapshot["orders"][0]["status"] = "DELIVERED"
+    snapshot["orders"][1].update(status="LOADED", loaded_vehicle_id="v")
+    snapshot.update(kind="REPLAN", now="2026-12-01T13:46:00+03:00", delays={"v": 120})
+
+    routes = build_routes(snapshot, {"v": [["a", "b"], ["c"]]})
+
+    assert routes[0]["start_at"] == snapshot["base_routes"][0]["start_at"]
+    assert routes[0]["stops"][1] == first
+    assert routes[0]["stops"][2]["arrival_at"] == "2026-12-01T13:49:00+03:00"
+    assert routes[1]["start_at"] == routes[0]["end_at"]
+    assert routes[1]["stops"][1]["arrival_at"] == "2026-12-01T14:04:00+03:00"
+    assert validate(snapshot, routes, [], 0) == ([], 0)
+
+
+def test_replan_capture_on_another_date_does_not_shift_the_plan_day():
+    snapshot = source()
+    snapshot["base_routes"] = build_routes(snapshot, {"v": [["a"], ["b"]]})
+    snapshot.update(kind="REPLAN", now="2026-12-02T13:46:00+03:00")
+
+    routes = build_routes(snapshot, {"v": [["a"], ["b"]]})
+
+    assert routes == snapshot["base_routes"]
+    assert validate(snapshot, routes, [], 0) == ([], 0)
+
+
+def test_pyvrp_neighbourhood_respects_replan_clock_and_vehicle_shift():
+    snapshot = source()
+    snapshot["vehicles"].append({**snapshot["vehicles"][0], "id": "later"})
+    snapshot["vehicles"][0]["shift_end"] = "12:00"
+    snapshot["orders"][0]["window_end"] = "2026-12-01T13:50:00+03:00"
+    snapshot.update(kind="REPLAN", now="2026-12-01T13:46:00+03:00")
+
+    assignments, deferred = pyvrp_assign(snapshot, iterations=3000)
+
+    assert assignments == {"later": [["b"]]}
+    assert deferred == ["a"]
+    assert validate(snapshot, build_routes(snapshot, assignments), deferred, 0) == ([], 0)

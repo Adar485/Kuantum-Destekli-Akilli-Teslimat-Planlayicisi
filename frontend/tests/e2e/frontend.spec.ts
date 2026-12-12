@@ -50,7 +50,9 @@ test('empty server state never loads sample vehicles, customers or plans', async
   await page.goto('/filo');
   await expect(page.getByText('34 QD 101', { exact: true })).toHaveCount(0);
 });
-test('order form keeps the translucent warm glass theme and persists through the API', async ({ page }) => {
+test('order form keeps the translucent warm glass theme and persists through the API', async ({
+  page,
+}) => {
   const server = await mockApi(page);
   await signIn(page);
   await page.goto('/siparisler');
@@ -64,23 +66,30 @@ test('order form keeps the translucent warm glass theme and persists through the
     path: 'work/frontend-qa/straw-modal.png',
     fullPage: true,
   });
-  await dialog.getByLabel('Sipariş numarası').fill('API-TEST-01');
+  await dialog.getByLabel('Sipariş numarası').fill('123456789012');
   await dialog.getByLabel('Müşteri veya işletme').fill('API Müşteri');
   await dialog.getByLabel('Teslimat adresi', { exact: true }).fill('Yeni teslimat adresi 10');
-  await dialog.getByLabel('Bölge / ilçe').fill('Kadıköy');
+  await dialog.getByLabel('İl', { exact: true }).selectOption('İstanbul');
+  await dialog.getByLabel('İlçe', { exact: true }).selectOption('Kadıköy');
   await dialog.getByLabel('Ağırlık (kg)').fill('12');
   await dialog.getByLabel('Hacim (m³)').fill('0.2');
-  await dialog.getByLabel('Enlem', { exact: true }).fill('40.99');
-  await dialog.getByLabel('Boylam', { exact: true }).fill('29.04');
+  await dialog.getByRole('button', { name: 'Alıcı adresini haritadan seç' }).click();
+  const picker = page.getByRole('dialog', { name: 'Haritadan konum seç', exact: true });
+  await picker.getByRole('button', { name: 'Adresi ara', exact: true }).click();
+  await picker
+    .getByRole('button', { name: 'Seçilen sokak, Kadıköy, İstanbul', exact: true })
+    .click();
+  await expect(picker.getByRole('button', { name: 'Bu konumu kullan' })).toBeEnabled();
+  await picker.getByRole('button', { name: 'Bu konumu kullan' }).click();
   await dialog.getByRole('button', { name: 'Siparişi ekle', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   expect(
     server.calls.some(
-      (c) => c.path === '/orders' && c.method === 'POST' && c.body.externalId === 'API-TEST-01',
+      (c) => c.path === '/orders' && c.method === 'POST' && c.body.externalId === '123456789012',
     ),
   ).toBeTruthy();
   await page.reload();
-  await expect(page.getByText('API-TEST-01', { exact: true })).toBeVisible();
+  await expect(page.getByText('123456789012', { exact: true })).toBeVisible();
 });
 test('driver receives only the assigned route and reports departure, delay and delivery to API', async ({
   page,

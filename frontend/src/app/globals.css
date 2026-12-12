@@ -2405,6 +2405,26 @@ td small {
 .planning-form-compact .solver-option {
   padding: 11px 14px;
 }
+.plan-scope {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.plan-choices {
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border, #ddd8cf);
+  border-radius: 10px;
+}
+.plan-choices legend { padding: 0 5px; font-size: 14px; font-weight: 600; }
+.plan-choice-toolbar { display: flex; justify-content: space-between; align-items: center; }
+.plan-choice-toolbar, .plan-choices p, .plan-choice small { font-size: 12px; color: var(--muted); }
+.plan-choice-toolbar button { color: var(--green); padding: 4px 0 4px 10px; }
+.plan-choice-list { max-height: 170px; overflow: auto; }
+.plan-choice { display: flex; align-items: center; gap: 10px; padding: 8px 2px; cursor: pointer; }
+.plan-choice input { accent-color: var(--green); flex-shrink: 0; }
+.plan-choice > span { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.plan-choice strong { font-size: 13px; font-weight: 550; }
 .replan-content {
   display: flex;
   flex-direction: column;
@@ -5552,4 +5572,29 @@ th,
   .stat-note {
     font-size: 9px;
   }
+}
+/* Shared depot/order location picker; inherits the existing warm glass theme. */
+.location-field { padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: rgba(247, 245, 240, .4); }
+.location-field-status { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.location-field-status > svg { flex: 0 0 auto; color: var(--purple, #4f46e5); margin-top: 3px; }
+.location-field-status small { display: block; margin-top: 5px; line-height: 1.6; overflow-wrap: anywhere; }
+.location-picker-body { display: grid; gap: 16px; }
+.location-search { display: flex; align-items: flex-end; gap: 12px; }
+.location-search .field { flex: 1; min-width: 0; }
+.location-search > button { flex: 0 0 auto; }
+.location-map { height: min(43vh, 430px); min-height: 260px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: #eae5dc; }
+.location-map .maplibregl-canvas { cursor: crosshair; }
+.location-map .maplibregl-ctrl-attrib { font-size: 11px !important; max-width: 100%; }
+.location-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; max-height: 180px; overflow: auto; }
+.location-results button { display: flex; text-align: left; gap: 10px; width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: rgba(247, 245, 240, .7); color: inherit; cursor: pointer; }
+.location-results button:hover { border-color: #4f46e5; }
+.location-results svg { flex: 0 0 auto; }
+.location-picker-summary { display: flex; gap: 12px; align-items: flex-start; }
+.location-picker-summary > svg { flex: 0 0 auto; color: #4f46e5; }
+.location-picker-summary p { margin: 5px 0 0; line-height: 1.6; font-size: 13px; }
+.location-field button { white-space: normal; }
+@media (max-width: 600px) {
+  .location-search { flex-direction: column; align-items: stretch; }
+  .location-field { padding: 14px; }
+  .location-map { min-height: 250px; height: 38vh; }
 }

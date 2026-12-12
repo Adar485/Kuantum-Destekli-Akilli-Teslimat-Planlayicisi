@@ -12,6 +12,7 @@ import {
   Truck,
   UserRound,
   Weight,
+  Trash2,
 } from 'lucide-react';
 import type { Vehicle } from '@/lib/types';
 import { useApp } from './provider';
@@ -154,14 +155,19 @@ function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: () => v
 export function FleetPage() {
   const { user } = useAuth();
   const mayEdit = can(user, 'fleet:write');
-  const { data } = useApp();
+  const { data, deleteVehicle } = useApp();
+  const [deleting, setDeleting] = useState<Vehicle | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const params = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? ''),
     [form, setForm] = useState<Vehicle | 'new' | null>(null);
-  const vehicles = data.vehicles.filter((v) =>
-    `${v.plate} ${v.name} ${v.driver}`
-      .toLocaleLowerCase('tr-TR')
-      .includes(query.toLocaleLowerCase('tr-TR')),
+  const vehicles = data.vehicles.filter(
+    (v) =>
+      !v.deleted &&
+      `${v.plate} ${v.name} ${v.driver}`
+        .toLocaleLowerCase('tr-TR')
+        .includes(query.toLocaleLowerCase('tr-TR')),
   );
   return (
     <div className="page-enter">
@@ -182,7 +188,7 @@ export function FleetPage() {
           </span>
           <div>
             <small>Toplam araç</small>
-            <strong>{data.vehicles.length}</strong>
+            <strong>{data.vehicles.filter((v) => !v.deleted).length}</strong>
           </div>
           <Tag tone="green">{data.vehicles.filter((v) => v.available).length} kullanılabilir</Tag>
         </div>
@@ -206,7 +212,15 @@ export function FleetPage() {
           </span>
           <div>
             <small>Atanmış sürücü</small>
-            <strong>{new Set(data.vehicles.map((v) => v.driver)).size}</strong>
+            <strong>
+              {
+                new Set(
+                  data.vehicles
+                    .filter((v) => !v.deleted && v.driver && v.driver !== 'Atanmamış')
+                    .map((v) => v.driver),
+                ).size
+              }
+            </strong>
           </div>
         </div>
       </div>
@@ -288,6 +302,18 @@ export function FleetPage() {
                 </div>
                 <Progress value={(load.m3 / v.capacityM3) * 100} color={v.color} />
               </div>
+              {mayEdit && (
+                <Button
+                  variant="ghost"
+                  icon={Trash2}
+                  onClick={() => {
+                    setDeleting(v);
+                    setDeleteError('');
+                  }}
+                >
+                  Aracı sil
+                </Button>
+              )}
               <div className="vehicle-card-bottom">
                 <span>
                   {r ? `${r.stops.length} durak · ${km(r.distanceKm)}` : 'Henüz rota atanmadı'}
@@ -312,6 +338,43 @@ export function FleetPage() {
       )}
       {form && (
         <VehicleForm vehicle={form === 'new' ? undefined : form} onClose={() => setForm(null)} />
+      )}
+      {deleting && (
+        <Modal
+          title="Araç silinsin mi?"
+          description={deleting.plate}
+          onClose={() => setDeleting(null)}
+        >
+          <div className="modal-body">
+            <p>
+              Bu araç filo listesinden kaldırılacak. Aracı içeren yayımlanmamış taslaklar iptal
+              edilecek.
+            </p>
+            {deleteError && <ErrorNote>{deleteError}</ErrorNote>}
+          </div>
+          <div className="modal-footer">
+            <Button variant="secondary" onClick={() => setDeleting(null)}>
+              Vazgeç
+            </Button>
+            <Button
+              variant="danger"
+              loading={deleteBusy}
+              onClick={async () => {
+                setDeleteBusy(true);
+                try {
+                  await deleteVehicle(deleting.id);
+                  setDeleting(null);
+                } catch (error) {
+                  setDeleteError((error as Error).message);
+                } finally {
+                  setDeleteBusy(false);
+                }
+              }}
+            >
+              Aracı sil
+            </Button>
+          </div>
+        </Modal>
       )}
     </div>
   );

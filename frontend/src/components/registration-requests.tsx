@@ -248,7 +248,7 @@ export function RegistrationRequests() {
                       <Field label="Araç ataması (isteğe bağlı)">
                         <select name="vehicle" defaultValue="">
                           <option value="">Şimdi atama yapma</option>
-                          {data.vehicles.map((vehicle) => (
+                          {data.vehicles.filter((v) => !v.deleted).map((vehicle) => (
                             <option key={vehicle.id} value={vehicle.id}>
                               {vehicle.plate}
                             </option>

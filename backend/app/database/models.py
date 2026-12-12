@@ -196,6 +196,7 @@ class Vehicle(Record, Tenant, Base):
     code: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(Text)
     driver_name: Mapped[str] = mapped_column(Text, default="")
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     driver_user_id: Mapped[str | None] = fk("users", nullable=True)
     capacity_weight_g: Mapped[int] = mapped_column(Integer)
     capacity_volume_cm3: Mapped[int] = mapped_column(Integer)
@@ -224,6 +225,7 @@ class Order(Record, Tenant, Located, Base):
     customer_name: Mapped[str] = mapped_column(Text)
     address_text: Mapped[str] = mapped_column(Text)
     district: Mapped[str] = mapped_column(Text, default="")
+    city: Mapped[str] = mapped_column(Text, default="", server_default="")
     weight_g: Mapped[int] = mapped_column(Integer)
     volume_cm3: Mapped[int] = mapped_column(Integer)
     service_time_s: Mapped[int] = mapped_column(default=300)
@@ -434,6 +436,7 @@ class Experiment(Record, Tenant, Base):
 class OptimizationRun(Record, Tenant, Base):
     __tablename__ = "optimization_runs"
     kind: Mapped[RunKind] = mapped_column(enum(RunKind))
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     solver_mode: Mapped[SolverMode] = mapped_column(enum(SolverMode))
     status: Mapped[RunStatus] = mapped_column(enum(RunStatus), default=RunStatus.QUEUED)
     outcome: Mapped[str | None] = mapped_column()
@@ -470,7 +473,10 @@ class OptimizationRun(Record, Tenant, Base):
                 "outcome IS NULL OR outcome IN ('IMPROVED','NO_IMPROVEMENT','NO_FEASIBLE_SELECTION','ORDERS_DEFERRED')",
             ),
             ("budget", "change_budget IS NULL OR change_budget >= 0"),
-            ("kind_solver", "(kind = 'INITIAL_PLAN') = (solver_mode = 'PYVRP')"),
+            (
+                "kind_solver",
+                "(kind = 'INITIAL_PLAN' AND solver_mode IN ('PYVRP','QAOA')) OR (kind = 'REPLAN' AND solver_mode <> 'PYVRP')",
+            ),
             ("finished", "finished_at IS NULL OR started_at IS NULL OR finished_at >= started_at"),
         ),
         Index("ix_runs_queue", "status", "created_at", postgresql_where=text("status = 'QUEUED'")),
