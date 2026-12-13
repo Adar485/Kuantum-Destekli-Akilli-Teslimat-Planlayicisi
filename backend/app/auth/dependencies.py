@@ -59,7 +59,6 @@ def get_principal(request: Request, db: Session = Depends(get_db)) -> Principal:
             or not user.is_active
             or not member
             or member.status != "active"
-            or (user.email and not user.email_verified)
         ):
             raise ValueError()
         if request.method not in {"GET", "HEAD", "OPTIONS"} and not hmac.compare_digest(

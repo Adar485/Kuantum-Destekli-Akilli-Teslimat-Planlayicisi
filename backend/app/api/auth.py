@@ -139,8 +139,8 @@ def register(body: Registration, request: Request, db: Session = Depends(get_db)
     registrations.register(db, body, request.app.state.settings)
     db.commit()
     return {
-        "status": "pending_verification",
-        "message": "Kayıt talebiniz alındı. E-postanızı doğruladığınızda başvurunuz yöneticinin onayına sunulur.",
+        "status": "pending_approval",
+        "message": "Hesabınız oluşturuldu. Yönetici onayından sonra giriş yapabilirsiniz.",
     }
 
 

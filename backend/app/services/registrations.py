@@ -14,7 +14,6 @@ from app.database.base import uid, utcnow
 from app.domain.enums import Role
 from app.domain.errors import DomainError
 from app.auth.security import password_hash, verify_password
-from app.services.auth import issue_token
 from app.services.common import org_lock, scoped, audit, bump
 
 
@@ -62,7 +61,7 @@ def register(db, body, settings):
             password_hash=password_hash(body.password),
             role=Role(body.requested_role.upper()),
             is_active=False,
-            email_verified=False,
+            email_verified=True,
         )
         db.add(user)
         db.flush()
@@ -71,11 +70,9 @@ def register(db, body, settings):
             org_id=org.id,
             user_id=user.id,
             requested_role=Role(body.requested_role.upper()),
-            status="pending" if user.email_verified else "pending_email",
+            status="pending",
         )
     )
-    if not user.email_verified:
-        issue_token(db, user, "verify", settings, org.id)
 
 
 def verified(db, user):
@@ -111,8 +108,6 @@ def pending(db, p, identity):
     if row.status != "pending":
         raise DomainError(409, "REQUEST_NOT_PENDING", "Başvuru yönetici kararı beklemiyor.")
     user = db.scalar(select(User).where(User.id == row.user_id).with_for_update())
-    if not user.email_verified:
-        raise DomainError(409, "REQUEST_NOT_PENDING", "Başvuru onay beklemiyor veya e-posta doğrulanmamış.")
     member = db.scalar(
         select(Membership)
         .where(Membership.org_id == p.org_id, Membership.user_id == user.id)

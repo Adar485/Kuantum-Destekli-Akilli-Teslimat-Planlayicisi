@@ -111,7 +111,7 @@ def login(db, body, settings, response):
         if user
         else None
     )
-    allowed = valid and user and user.is_active and member and (not user.email or user.email_verified)
+    allowed = valid and user and user.is_active and member
     db.add(LoginAttempt(key_hash=key, succeeded=bool(allowed)))
     db.commit()
     if not allowed:

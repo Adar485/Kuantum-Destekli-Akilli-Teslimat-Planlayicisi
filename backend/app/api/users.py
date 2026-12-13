@@ -37,7 +37,7 @@ def registration_requests(
         [
             RegistrationRequest.org_id == p.org_id,
             RegistrationRequest.status == status,
-            RegistrationRequest.user_id.in_(select(User.id).where(User.email_verified.is_(True))),
+            RegistrationRequest.user_id.in_(select(User.id)),
         ],
         lambda row: registrations.output(db, row),
         page,
@@ -172,7 +172,7 @@ def invite(
             password_hash=None,
             role=Role(body.role.upper()),
             is_active=False,
-            email_verified=False,
+            email_verified=True,
         )
         db.add(user)
         db.flush()
@@ -235,16 +235,13 @@ def patch_user(
             )
         ):
             raise DomainError(409, "LAST_ADMIN", "Son aktif yönetici kapatılamaz veya rolü değiştirilemez.")
-    if body.email and str(body.email).lower() != user.email:
-        raise DomainError(
-            422,
-            "EMAIL_CHANGE_NOT_SUPPORTED",
-            "E-posta değişikliği için yeniden doğrulama gerekir; mevcut adresi koruyun.",
-        )
-    if status == "active" and (not user.password_hash or (user.email and not user.email_verified)):
+    if body.email:
+        user.email = str(body.email).lower()
+        user.email_verified = True
+    if status == "active" and not user.password_hash:
         raise DomainError(
             409,
-            "VERIFICATION_REQUIRED",
+            "PASSWORD_REQUIRED",
             "Kullanıcı önce e-posta doğrulamasını ve davet kabulünü tamamlamalı.",
         )
     vehicle = db.scalar(select(Vehicle).where(Vehicle.org_id == p.org_id, Vehicle.driver_user_id == user.id))

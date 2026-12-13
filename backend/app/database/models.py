@@ -92,7 +92,7 @@ class User(Record, Base):
     password_hash: Mapped[str | None] = mapped_column(Text)
     role: Mapped[Role] = mapped_column(enum(Role))
     is_active: Mapped[bool] = mapped_column(default=False, server_default="false")
-    email_verified: Mapped[bool] = mapped_column(default=False, server_default="false")
+    email_verified: Mapped[bool] = mapped_column(default=True, server_default="true")
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user")
     __table_args__ = checks(
@@ -117,7 +117,7 @@ class RegistrationRequest(Record, Tenant, Base):
     __tablename__ = "registration_requests"
     user_id: Mapped[str] = fk("users")
     requested_role: Mapped[Role] = mapped_column(enum(Role))
-    status: Mapped[str] = mapped_column(String(20), default="pending_email", server_default="pending_email")
+    status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
     resolved_role: Mapped[str | None] = mapped_column(String(6))
     reviewed_by: Mapped[str | None] = fk("users", nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
