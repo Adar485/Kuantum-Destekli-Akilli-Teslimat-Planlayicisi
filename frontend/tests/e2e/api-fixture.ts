@@ -11,6 +11,7 @@ export async function mockApi(
     empty?: boolean;
     loginFails?: boolean;
     pendingRegistration?: boolean;
+    browserSession?: boolean;
   } = {},
 ) {
   const user = { ...TEST_USERS.find((u) => u.role === (options.role ?? 'admin'))! };
@@ -40,7 +41,7 @@ export async function mockApi(
   });
   let authenticated = false;
   let expiry = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-  const session = () => ({ user, expiresAt: expiry, csrfToken: 'test-csrf-token' });
+  const session = () => ({ user, expiresAt: options.browserSession ? null : expiry, csrfToken: 'test-csrf-token' });
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request(),
       path = new URL(request.url()).pathname.replace('/api/v1', ''),

@@ -37,14 +37,14 @@ def get_principal(request: Request, db: Session = Depends(get_db)) -> Principal:
             algorithms=["HS256"],
             issuer="quantum-delivery",
             audience="quantum-delivery",
-            options={"require": ["sub", "jti", "exp", "iat"]},
+            options={"require": ["sub", "jti", "iat"]},
         )
         session = db.get(AuthSession, payload["jti"])
         if (
             not session
             or session.user_id != payload["sub"]
             or session.revoked_at
-            or session.expires_at <= utcnow()
+            or (session.expires_at is not None and (session.expires_at <= utcnow() or "exp" not in payload))
             or not hmac.compare_digest(session.token_hash, digest(raw))
         ):
             raise ValueError()

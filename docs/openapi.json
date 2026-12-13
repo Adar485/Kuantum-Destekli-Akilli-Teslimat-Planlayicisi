@@ -10093,10 +10093,9 @@
         "properties": {
           "wall_clock_seconds": {
             "type": "integer",
-            "maximum": 3600.0,
-            "minimum": 5.0,
+            "minimum": 0.0,
             "title": "Wall Clock Seconds",
-            "default": 60
+            "default": 0
           },
           "max_logical_qubits": {
             "type": "integer",
@@ -14279,8 +14278,15 @@
             "$ref": "#/components/schemas/FrontUser"
           },
           "expiresAt": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Expiresat"
           },
           "csrfToken": {

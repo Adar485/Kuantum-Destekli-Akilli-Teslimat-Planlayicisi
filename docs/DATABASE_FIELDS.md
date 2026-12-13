@@ -38,7 +38,7 @@ Uygulama tabloları: 27. Kimlikler UUID, coğrafi alanlar WGS84 geography türü
 | org_id | UUID | Hayır | memberships.org_id, organizations.id |
 | token_hash | VARCHAR(64) | Hayır |  |
 | csrf_hash | VARCHAR(64) | Hayır |  |
-| expires_at | DATETIME | Hayır |  |
+| expires_at | DATETIME | Evet |  |
 | revoked_at | DATETIME | Evet |  |
 | id | UUID | Hayır |  |
 | created_at | DATETIME | Hayır |  |

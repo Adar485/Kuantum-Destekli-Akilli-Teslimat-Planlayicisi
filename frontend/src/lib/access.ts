@@ -24,7 +24,7 @@ export const userSchema = z.object({
 export type AppUser = z.infer<typeof userSchema>;
 export const sessionSchema = z.object({
   user: userSchema,
-  expiresAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime().nullable(),
   csrfToken: z.string().min(1),
 });
 export type Permission =

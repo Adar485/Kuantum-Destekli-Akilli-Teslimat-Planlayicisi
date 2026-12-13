@@ -160,7 +160,8 @@ class Worker:
                 quantum = copy.deepcopy(run.quantum_config)
                 experiment_id = run.experiment_id
                 dataset_id = run.dataset_id
-            deadline = started + config.get("seconds", 60)
+            seconds = config.get("seconds", 60)
+            deadline = started + seconds if seconds else float("inf")
 
             def check():
                 with self.database.transaction() as db:

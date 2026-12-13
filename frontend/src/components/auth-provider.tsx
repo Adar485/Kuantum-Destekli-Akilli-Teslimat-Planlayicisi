@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const acceptSession = useCallback(
     (input: unknown) => {
       const session = sessionSchema.parse(input);
-      if (session.user.status !== 'active' || Date.parse(session.expiresAt) <= Date.now())
+      if (session.user.status !== 'active' || (session.expiresAt !== null && Date.parse(session.expiresAt) <= Date.now()))
         throw new Error('Hesabınız etkin değil veya oturumunuz sona erdi.');
       setCsrfToken(session.csrfToken);
       accept(session.user, session.expiresAt);
@@ -125,13 +125,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
   }
   async function renewSession() {
-    if (!userRef.current || !expiryRef.current || Date.parse(expiryRef.current) <= Date.now())
+    if (!userRef.current || (expiryRef.current !== null && Date.parse(expiryRef.current) <= Date.now()))
       throw new Error('Oturumunuz sona erdi. Yeniden giriş yapın.');
     await apiRequest('/auth/refresh', { method: 'POST', body: '{}' });
     acceptSession(await apiRequest('/auth/session'));
   }
   const requirePermission = useCallback((permission: Permission) => {
-    if (!userRef.current || !expiryRef.current || Date.parse(expiryRef.current) <= Date.now())
+    if (!userRef.current || (expiryRef.current !== null && Date.parse(expiryRef.current) <= Date.now()))
       throw new Error('Oturumunuz sona erdi. Yeniden giriş yapın.');
     if (!can(userRef.current, permission)) throw new Error('Bu işlem için yetkiniz yok.');
   }, []);

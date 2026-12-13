@@ -117,7 +117,7 @@ export function JobsPage() {
                 </div>
                 <div>
                   <span>Hesaplama süresi tavanı</span>
-                  <strong>{run.config.seconds} sn</strong>
+                  <strong>{run.config.seconds === 0 ? 'Sınırsız' : `${run.config.seconds} sn`}</strong>
                 </div>
               </div>
               {run.mode !== 'classical' && run.metrics && (

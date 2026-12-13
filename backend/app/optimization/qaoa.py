@@ -122,7 +122,7 @@ def wait_aer(job, deadline, check):
         remaining = deadline - time.perf_counter()
         if remaining <= 0:
             raise ValueError("COMPUTE_BUDGET_EXCEEDED")
-        return job.result(timeout=remaining)
+        return job.result(timeout=remaining if math.isfinite(remaining) else None)
     except BaseException:
         try:
             job.cancel()

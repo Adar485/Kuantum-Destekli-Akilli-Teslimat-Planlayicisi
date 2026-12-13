@@ -282,7 +282,7 @@ def stream(
                 if (
                     not auth
                     or auth.revoked_at
-                    or auth.expires_at <= utcnow()
+                    or (auth.expires_at is not None and auth.expires_at <= utcnow())
                     or not user.is_active
                     or not member
                     or member.status != "active"

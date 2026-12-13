@@ -362,7 +362,7 @@ class RunCreate(PlanningSelection):
 
 
 class ComputeBudget(Strict):
-    wall_clock_seconds: int = Field(default=60, ge=5, le=3600)
+    wall_clock_seconds: int = Field(default=0, ge=0)
     max_logical_qubits: int = Field(default=16, ge=1, le=16)
     max_total_shots: int = Field(default=45056, ge=1024, le=10000000)
 

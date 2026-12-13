@@ -9,6 +9,32 @@ from app.optimization.qubo import build_qubo
 from test_qubo import pool
 
 
+def test_unlimited_qaoa_crosses_sixty_seconds_and_still_samples(monkeypatch):
+    clock = SimpleNamespace(value=0.0)
+    def tick():
+        clock.value += 61
+        return clock.value
+    monkeypatch.setattr(qaoa, "time", SimpleNamespace(perf_counter=tick, sleep=lambda _: None))
+    result = qaoa.solve_qaoa(
+        build_qubo(pool()),
+        {"backend": "shots", "seed": 11, "p": 1, "shots": 128, "final_shots": 128, "maxiter": 8},
+        1152,
+        float("inf"),
+    )
+    assert clock.value > 60
+    assert sum(result["counts"].values()) == 128
+
+
+def test_unlimited_aer_result_has_no_sdk_timeout():
+    class Job:
+        def in_final_state(self):
+            return True
+        def result(self, timeout):
+            assert timeout is None
+            return "complete"
+    assert qaoa.wait_aer(Job(), float("inf"), lambda: None) == "complete"
+
+
 @pytest.mark.parametrize("backend", ["shots", "noisy"])
 def test_sampled_modes_do_not_enumerate_full_qubo_space(monkeypatch, backend):
     def forbidden(*args):

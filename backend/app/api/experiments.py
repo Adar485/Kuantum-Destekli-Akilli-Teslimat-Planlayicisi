@@ -289,7 +289,7 @@ def create_experiment(
                         config={
                             "date": source["plan_date"],
                             "purpose": "experiment",
-                            "seconds": 60,
+                            "seconds": 0,
                             "max_qubits": settings.max_qubits,
                             "max_shots": settings.max_total_shots,
                             "seed": seed,

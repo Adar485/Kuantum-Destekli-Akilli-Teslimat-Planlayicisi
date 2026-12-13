@@ -548,7 +548,7 @@ export function ProfilePage() {
                       minute: '2-digit',
                       timeZone: 'Europe/Istanbul',
                     }).format(new Date(expiresAt))
-                  : '—'}
+                  : 'Tarayıcı oturumu boyunca'}
               </dd>
             </div>
           </dl>
@@ -572,6 +572,7 @@ export function ProfilePage() {
             Oturumu kapat
           </Button>
           <Button
+            hidden={!expiresAt}
             variant="ghost"
             onClick={async () => {
               try {

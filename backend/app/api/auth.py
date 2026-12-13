@@ -43,7 +43,6 @@ def cookie(response, token, settings):
         secure=settings.cookie_secure,
         samesite="strict",
         path="/",
-        max_age=86400,
     )
 
 
@@ -103,7 +102,7 @@ def refresh(
     request: Request, response: Response, p: Principal = Depends(get_principal), db: Session = Depends(get_db)
 ):
     settings = request.app.state.settings
-    p.session.expires_at = utcnow() + timedelta(minutes=settings.session_minutes)
+    p.session.expires_at = None
     raw = session_jwt(p.user.id, p.session.id, p.role, p.session.expires_at, settings)
     p.session.token_hash = digest(raw)
     db.commit()
@@ -114,7 +113,6 @@ def refresh(
         secure=settings.cookie_secure,
         samesite="strict",
         path="/api",
-        max_age=settings.session_minutes * 60,
     )
     cookie(response, request.cookies["qsdp_csrf"], settings)
     return {"status": "renewed"}

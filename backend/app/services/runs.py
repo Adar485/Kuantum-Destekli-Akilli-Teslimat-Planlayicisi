@@ -366,7 +366,7 @@ def create_run(db, p, body, frontend=False):
         config={
             "date": str(day),
             "frontend": front,
-            "seconds": front["seconds"] if front else 60,
+            "seconds": front["seconds"] if front else (0 if mode == SolverMode.QAOA else 60),
             "max_qubits": front["qubits"] if front else settings.max_qubits,
             "max_shots": front["shots"] if front else settings.max_total_shots,
         },

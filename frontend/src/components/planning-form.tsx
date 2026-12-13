@@ -174,7 +174,7 @@ export function PlanningForm({
       datasetId: purpose === 'experiment' ? String(f.get('datasetId') ?? '').trim() : undefined,
       mode,
       changeBudget: budget,
-      seconds: Number(f.get('seconds') ?? 60),
+      seconds: 0,
       qubits: Number(f.get('qubits') ?? 16),
       shots: Number(f.get('shots') ?? 45056),
       p: Number(f.get('p') ?? 2),
@@ -315,9 +315,7 @@ export function PlanningForm({
         <ChevronDown size={16} className={advanced ? 'rotate' : ''} />
       </button>
       <div className={`advanced-fields ${advanced ? 'open' : ''}`}>
-        <Field label="Süre bütçesi (sn)">
-          <input name="seconds" type="number" min={5} max={3600} defaultValue={60} required />
-        </Field>
+        <p className="constraint-note">Hesaplama süresi sınırsızdır. İş takibi ekranından iptal edebilirsiniz.</p>
         <Field label="Mantıksal kübit tavanı">
           <input name="qubits" type="number" min={4} max={16} defaultValue={16} required />
         </Field>

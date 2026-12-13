@@ -152,3 +152,16 @@ test('server expiry, renewal and logout use the authenticated session', async ({
     page.locator('main').getByRole('alert').filter({ hasText: 'Oturumunuzun süresi doldu.' }),
   ).toBeVisible();
 });
+
+test('browser session stays signed in after a day and supports permissions and logout', async ({ page }) => {
+  await page.clock.install();
+  await mockApi(page, { browserSession: true });
+  await signIn(page);
+  await page.goto('/profil');
+  await expect(page.getByText('Tarayıcı oturumu boyunca')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Oturumu yenile', exact: true })).toBeHidden();
+  await page.clock.fastForward(25 * 60 * 60 * 1000);
+  await expect(page.getByText('Tarayıcı oturumu boyunca')).toBeVisible();
+  await page.getByRole('button', { name: 'Profil ekranından oturumu kapat' }).click();
+  await expect(page.getByRole('heading', { name: 'Hesabınıza giriş yapın' })).toBeVisible();
+});

@@ -118,7 +118,7 @@ def login(db, body, settings, response):
         raise DomainError(
             401, "INVALID_CREDENTIALS", "E-posta veya şifre hatalı; hesap onayınızı da kontrol edin."
         )
-    expiry = utcnow() + timedelta(minutes=settings.session_minutes)
+    expiry = None
     session_id = uid()
     csrf_token = csrf(settings)
     raw = session_jwt(user.id, session_id, member.role, expiry, settings)
@@ -140,7 +140,6 @@ def login(db, body, settings, response):
         secure=settings.cookie_secure,
         samesite="strict",
         path="/api",
-        max_age=settings.session_minutes * 60,
     )
     response.set_cookie(
         "qsdp_csrf",
@@ -149,7 +148,6 @@ def login(db, body, settings, response):
         secure=settings.cookie_secure,
         samesite="strict",
         path="/",
-        max_age=settings.session_minutes * 60,
     )
     return user, member, session, csrf_token
 

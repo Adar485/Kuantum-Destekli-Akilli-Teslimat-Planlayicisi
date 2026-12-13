@@ -2,6 +2,8 @@
 
 Hesaplar backend'de doğrulanır. Parolalar Argon2 özetiyle, oturumlar iptal edilebilir JWT ve veritabanı kaydıyla tutulur. Kimlik veya parola tarayıcı depolamasına yazılmaz.
 
+Yeni girişlerde oturum ve CSRF çerezleri Max-Age/Expires içermeyen tarayıcı oturumu çerezleridir. Oturumun sabit bir dakika sınırı yoktur. Kullanıcı çıkış yaptığında veya hesabın erişimi kaldırıldığında sunucudaki oturum iptal edilir. Tarayıcıların oturum geri yükleme özelliği bu çerezleri yeniden açılışta koruyabilir. Bu değişiklik için 0008_browser_sessions migration'ı uygulanır. Önceki süreli oturumlar yeni girişe kadar kendi bitiş zamanlarıyla doğrulanır.
+
 ## Roller
 
 | Rol | Erişim |

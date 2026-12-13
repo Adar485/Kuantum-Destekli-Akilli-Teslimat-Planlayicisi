@@ -49,7 +49,7 @@ class FrontUser(Output):
 
 class SessionOut(Output):
     user: FrontUser
-    expiresAt: datetime
+    expiresAt: datetime | None
     csrfToken: str
 
 

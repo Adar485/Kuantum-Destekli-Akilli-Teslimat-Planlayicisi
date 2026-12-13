@@ -1,6 +1,7 @@
 """Optional IBM Runtime adapter. Importing this module never submits a quantum job."""
 
 import time
+import math
 from qiskit import transpile
 from .qaoa import logical_counts, checked_counts
 
@@ -84,7 +85,7 @@ class IBMRunner:
             if not job.done():
                 raise ValueError("QPU_EXECUTION_FAILED")
             try:
-                raw = job.result(timeout=remaining)[0].data.meas.get_counts()
+                raw = job.result(timeout=remaining if math.isfinite(remaining) else None)[0].data.meas.get_counts()
             except Exception:
                 raise ValueError("QPU_EXECUTION_FAILED") from None
             if time.monotonic() - start >= seconds:

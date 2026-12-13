@@ -36,7 +36,7 @@ def csrf(settings) -> str:
 def valid_csrf(token: str, settings) -> bool:
     try:
         URLSafeTimedSerializer(settings.app_secret.get_secret_value(), salt="csrf").loads(
-            token, max_age=86400
+            token
         )
         return True
     except BadSignature:
@@ -50,7 +50,7 @@ def session_jwt(user_id, session_id, role, expires, settings):
             "jti": session_id,
             "role": str(role),
             "iat": utcnow(),
-            "exp": expires,
+            **({"exp": expires} if expires is not None else {}),
             "iss": "quantum-delivery",
             "aud": "quantum-delivery",
         },

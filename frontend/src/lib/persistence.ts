@@ -45,7 +45,7 @@ const config = z.object({
   datasetId: z.string().optional(),
   mode,
   changeBudget: z.number().int().min(0),
-  seconds: z.number().positive(),
+  seconds: z.number().nonnegative(),
   qubits: z.number().int().positive(),
   shots: z.number().int().positive(),
   p: z.number().int().min(1).max(3),
