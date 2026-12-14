@@ -237,8 +237,7 @@ export function RegisterPage() {
           <Check size={26} />
           <h2>Kayıt talebiniz alındı</h2>
           <p>
-            E-postanızdaki bağlantıyla adresinizi doğrulayın. Başvurunuz yöneticinin önüne düşecek;
-            onaylandığında kayıt şifrenizle giriş yapabilirsiniz.
+            Hesabınız oluşturuldu. Yönetici onayından sonra kayıt şifrenizle giriş yapabilirsiniz.
           </p>
           <Link href="/giris" className="button button-primary">
             Giriş ekranına dön

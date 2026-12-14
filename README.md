@@ -24,7 +24,7 @@ backend/
 docs/                       API sözleşmesi, veri modeli ve uygulama kapsamı
 ```
 
-Otomatik oluşturulan hesap veya operasyon verisi bulunmaz. İlk işletme yöneticisi kurulum komutuyla oluşturulur; diğer kullanıcılar kaydolup e-postalarını doğrular. Başvuruları yöneticinin önüne düşer; yönetici onayladığında kayıt şifreleriyle giriş yaparlar.
+Otomatik oluşturulan hesap veya operasyon verisi bulunmaz. İlk işletme yöneticisi kurulum komutuyla oluşturulur; diğer kullanıcılar kaydolur. Başvuruları yöneticinin önüne düşer; yönetici onayladığında kayıt şifreleriyle giriş yaparlar.
 
 
 ## Kurulum ve çalıştırma
@@ -78,7 +78,7 @@ npm run dev
 
 Frontend ve API için aynı host adını, örneğin **127.0.0.1** kullanın. Frontend adresi `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1` olmalıdır. Farklı port kullanırsanız backend `CORS_ORIGINS` ve `FRONTEND_URL` ayarlarını da güncelleyin.
 
-E-posta doğrulama, davet ve şifre yenileme için `SMTP_*` ayarlarını doldurun ve üçüncü bir terminalde `.\backend\scripts\start-mailer.ps1` çalıştırın. SMTP ayarlanmamışken e-postalar kuyrukta bekler; gönderilmiş gibi gösterilmez. Ayrıntılı kurulum: [backend/README.md](backend/README.md).
+Davet ve şifre yenileme için `SMTP_*` ayarlarını doldurun ve üçüncü bir terminalde `.\backend\scripts\start-mailer.ps1` çalıştırın. SMTP ayarlanmamışken e-postalar kuyrukta bekler; gönderilmiş gibi gösterilmez. Ayrıntılı kurulum: [backend/README.md](backend/README.md).
 
 ## Teknolojiler
 
