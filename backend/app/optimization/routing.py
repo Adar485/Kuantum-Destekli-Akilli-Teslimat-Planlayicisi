@@ -88,20 +88,12 @@ def pyvrp_assign(snapshot, seconds=5, seed=11, check=lambda: None, iterations=No
     def xy(location):
         return round(location["lng"] * 1000000), round(location["lat"] * 1000000)
 
-    depot_close = at(snapshot, depot_info["close_time"])
-    vehicle_windows = [
-        (v, vehicle_available_at(snapshot, v), min(at(snapshot, v["shift_end"]), depot_close))
-        for v in snapshot["vehicles"]
-    ]
-    vehicle_windows = [(v, start, end) for v, start, end in vehicle_windows if start <= end]
+    # No shift or depot-hours limit: vehicles may leave from the start of the day (or "now" on a re-plan).
+    vehicle_windows = [(v, vehicle_available_at(snapshot, v)) for v in snapshot["vehicles"]]
     if not vehicle_windows:
         return {}, [order["id"] for order in orders]
 
-    depot = model.add_depot(
-        *xy(depot_info["location"]),
-        tw_early=seconds_from_midnight(at(snapshot, depot_info["open_time"])),
-        tw_late=seconds_from_midnight(depot_close),
-    )
+    depot = model.add_depot(*xy(depot_info["location"]))
     locations = [(depot, 0)]
     prize = max(1000000, max(max(r) for r in snapshot["matrix"]["distances_m"]) * len(orders) * 100000)
     original_index = {o["id"]: i + 1 for i, o in enumerate(snapshot["orders"])}
@@ -118,14 +110,13 @@ def pyvrp_assign(snapshot, seconds=5, seed=11, check=lambda: None, iterations=No
             name=order["id"],
         )
         locations.append((client, original_index[order["id"]]))
-    for vehicle, start, end in vehicle_windows:
+    for vehicle, start in vehicle_windows:
         model.add_vehicle_type(
             num_available=1,
             capacity=[vehicle["capacity_weight_g"], vehicle["capacity_volume_cm3"]],
             start_depot=depot,
             end_depot=depot,
             tw_early=seconds_from_midnight(start),
-            tw_late=seconds_from_midnight(end),
             unit_distance_cost=round(float(vehicle.get("cost_per_km", 1)) * 100),
             fixed_cost=round(float(vehicle.get("fixed_cost", 0)) * 100000),
             reload_depots=[depot],

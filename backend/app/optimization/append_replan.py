@@ -6,7 +6,7 @@ is intentionally narrower than arbitrary rerouting, and reports that restriction
 
 import copy
 from .initial_planning import solve_initial
-from .validation import assignment_map, assignments_from_routes, validate
+from .validation import assignment_map, assignments_from_routes, validate, validation_error_code
 
 
 def new_order_ids(snapshot):
@@ -20,7 +20,7 @@ def new_order_ids(snapshot):
 
 def needs_append_replan(snapshot, budget, max_qubits):
     # At least one patch bit is needed to serve an incoming customer rather than
-    # trivially deferring every new order in a too-small patch-selection model.
+    # trivially skipping every new order in a too-small patch-selection model.
     new = new_order_ids(snapshot)
     return bool(new) and len(new) + budget.bit_length() + 1 > max_qubits
 
@@ -65,6 +65,7 @@ def solve_append_replan(
         lambda metrics, quantum: on_partition(annotate(metrics), quantum),
     )
     result["metrics"] = annotate(result["metrics"])
-    if result["routes"] and validate(snapshot, result["routes"], [], 0)[0]:
-        result.update(routes=[], error_code="VALIDATION_FAILED")
+    issues = validate(snapshot, result["routes"], 0)[0] if result["routes"] else []
+    if issues:
+        result.update(routes=[], error_code=validation_error_code(issues))
     return result

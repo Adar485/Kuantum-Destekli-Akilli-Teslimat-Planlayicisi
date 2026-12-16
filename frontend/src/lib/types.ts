@@ -9,7 +9,7 @@ export type Section =
   | 'surucu'
   | 'ayarlar';
 export type OrderStatus =
-  'pending' | 'planned' | 'loaded' | 'delivered' | 'cancelled' | 'deferred' | 'unserviceable';
+  'pending' | 'planned' | 'loaded' | 'delivered' | 'cancelled' | 'unserviceable';
 export type SolverMode = 'classical' | 'qaoa_statevector' | 'qaoa_noisy_simulator' | 'qpu';
 export type RunStatus =
   | 'QUEUED'
@@ -95,6 +95,8 @@ export interface RunConfig {
   shots: number;
   p: number;
   date: string;
+  /** Dağıtımın başladığı saat (SS:DD). Planın yapıldığı an başlangıç sayılmaz. */
+  distributionStartTime?: string;
 }
 export interface PlanningRun {
   id: string;

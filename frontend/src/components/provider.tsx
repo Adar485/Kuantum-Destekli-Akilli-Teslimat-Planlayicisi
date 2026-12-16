@@ -164,7 +164,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   async function cancelOrder(id: string) {
     auth.requirePermission('orders:write');
     const order = ref.current.orders.find((o) => o.id === id);
-    if (!order || !['pending', 'planned', 'deferred'].includes(order.status))
+    if (!order || !['pending', 'planned'].includes(order.status))
       throw new Error('Yalnız henüz araca yüklenmemiş sipariş iptal edilebilir.');
     await mutation('/orders/' + encodeURIComponent(id), 'DELETE', {});
     toast('Sipariş iptal edildi ve listeden silindi.');

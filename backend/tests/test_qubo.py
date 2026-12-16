@@ -1,6 +1,6 @@
 import itertools
 import numpy as np
-from app.optimization.qubo import build_qubo
+from app.optimization.qubo import all_energies, build_qubo
 from app.optimization.solvers import exact
 from app.optimization.qaoa import solve_qaoa, logical_counts
 
@@ -148,3 +148,13 @@ def test_ibm_setup_time_is_subtracted_from_solver_budget(monkeypatch):
     monkeypatch.setattr(qaoa, "solve_qaoa", solve)
     qaoa.solve_configured_qaoa(None, {"backend": "qpu"}, 128, 10, lambda: None, None)
     assert captured["seconds"] == 7
+
+
+def test_all_energies_handles_penalties_larger_than_int8():
+    # Regression: penalty weights such as 10002 used to overflow the int8 bit matrix under NumPy 2.
+    big = pool() | {"rho": 5000}
+    q = build_qubo(big)
+    assert max(abs(v) for v in q.quadratic.values()) > 127
+    bits, energies = all_energies(q)
+    for row, energy in zip(bits, energies):
+        assert abs(energy - q.energy([int(b) for b in row])) < 1e-6

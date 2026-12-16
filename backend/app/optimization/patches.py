@@ -36,8 +36,8 @@ def generate_pool(snapshot, budget, max_qubits, check=lambda: None):
         affected = set(affected)
         candidate = build_routes(snapshot, assignments)
         covered = [i for i in new if i in assignment_map(candidate)]
-        deferred = set(new) - set(covered)
-        issues, changes = validate(snapshot, candidate, deferred, budget)
+        uncovered = set(new) - set(covered)
+        issues, changes = validate(snapshot, candidate, budget, uncovered)
         if issues:
             return
         routes = [r for r in candidate if r["vehicle_id"] in affected]
@@ -234,5 +234,6 @@ def apply_selection(snapshot, pool, bits):
     if replan_time(snapshot) is not None:
         unchanged = build_routes(snapshot, assignments_from_routes(unchanged))
     routes = unchanged + [r for p in chosen for r in p["routes"]]
-    deferred = [identity for i, identity in enumerate(pool["new_orders"]) if bits[len(pool["patches"]) + i]]
-    return routes, deferred
+    # The internal "skip" bits of the QUBO are not applied here: an order that no chosen patch covers
+    # simply is not in the routes, and the worker fails the run when any order is left unplaced.
+    return routes

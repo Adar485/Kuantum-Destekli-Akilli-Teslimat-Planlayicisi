@@ -141,7 +141,7 @@ export function PlanningForm({
     }));
   const orderChoices = data.orders
     .filter(
-      (o) => o.date === date && ['pending', 'planned', 'loaded', 'deferred'].includes(o.status),
+      (o) => o.date === date && ['pending', 'planned', 'loaded'].includes(o.status),
     )
     .map((o) => ({
       id: o.id,
@@ -180,6 +180,9 @@ export function PlanningForm({
       p: Number(f.get('p') ?? 2),
       warmStart: f.get('warmStart') === 'on',
       date,
+      ...(purpose === 'planning'
+        ? { distributionStartTime: String(f.get('distributionStartTime') ?? '') }
+        : {}),
     };
     try {
       const id = await startRun(config);
@@ -194,6 +197,14 @@ export function PlanningForm({
   return (
     <form onSubmit={submit} className={`planning-form ${compact ? 'planning-form-compact' : ''}`}>
       {error && <ErrorNote>{error}</ErrorNote>}
+      {purpose === 'planning' && (
+        <Field
+          label="Dağıtım başlangıç saati"
+          hint="Araçlar depodan bu saatte çıkar; planı yaptığınız saat başlangıç sayılmaz."
+        >
+          <input name="distributionStartTime" type="time" required />
+        </Field>
+      )}
       {purpose === 'planning' && (
         <div className="plan-scope">
           <PlanChoices

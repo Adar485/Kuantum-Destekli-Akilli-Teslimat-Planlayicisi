@@ -470,6 +470,7 @@ class OptimizationRun(Record, Tenant, Base):
             ("outcome", "(status = 'COMPLETED') = (outcome IS NOT NULL)"),
             (
                 "outcome_values",
+                # ORDERS_DEFERRED is legacy: never written any more, kept so old rows and the DB constraint stay valid.
                 "outcome IS NULL OR outcome IN ('IMPROVED','NO_IMPROVEMENT','NO_FEASIBLE_SELECTION','ORDERS_DEFERRED')",
             ),
             ("budget", "change_budget IS NULL OR change_budget >= 0"),

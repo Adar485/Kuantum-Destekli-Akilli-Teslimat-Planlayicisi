@@ -147,8 +147,8 @@ class FrontendVehicle(Strict):
     driver: str = Field(min_length=2, max_length=100)
     capacityKg: float = Field(gt=0, le=100000)
     capacityM3: float = Field(gt=0, le=1000)
-    shiftStart: time
-    shiftEnd: time
+    shiftStart: time = time(8)  # stored for compatibility; no longer limits planning
+    shiftEnd: time = time(18)
     available: bool = True
     color: str = Field(default="#168b70", pattern=r"^#[0-9a-fA-F]{6}$")
 
@@ -344,6 +344,8 @@ class RunCreate(PlanningSelection):
     trigger_event_id: UUID | None = None
     change_budget: int | None = Field(default=None, ge=0, le=1000)
     quantum_config: QuantumConfig | None = None
+    # Optional here for API compatibility; the screen always sends it. "HH:MM" (Europe/Istanbul).
+    distribution_start_time: time | None = None
 
     @model_validator(mode="after")
     def compatible(self):
@@ -385,6 +387,8 @@ class FrontendRun(PlanningSelection):
     compute_budget: ComputeBudget
     qaoa: QaoaOptions
     date: date
+    # Required: the time deliveries start. The moment the plan is made is never used as the start.
+    distribution_start_time: time
 
 
 class ExperimentRun(Strict):

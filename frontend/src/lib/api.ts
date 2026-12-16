@@ -79,6 +79,27 @@ export async function authRequest<T = unknown>(path: string, body: unknown): Pro
   setCsrfToken(bootstrap.csrfToken);
   return apiRequest<T>(path, { method: 'POST', body: JSON.stringify(body) });
 }
+/** Karayolu uzunluklu rota grafiklerini içeren PDF raporu (klasik + kuantum çalıştırma). */
+export async function fetchRouteReportPdf(classicalRunId: string, quantumRunId: string) {
+  let res: Response;
+  try {
+    res = await fetch(
+      `${BASE}/route-report.pdf?classical_run_id=${encodeURIComponent(classicalRunId)}&quantum_run_id=${encodeURIComponent(quantumRunId)}`,
+      { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(120000) },
+    );
+  } catch {
+    throw new ApiError(0, 'Sunucuya ulaşılamadı. Lütfen daha sonra yeniden deneyin.');
+  }
+  if (!res.ok) {
+    let message = 'PDF raporu oluşturulamadı.';
+    try {
+      const body = await res.json();
+      if (typeof body.error?.message === 'string') message = body.error.message;
+    } catch {}
+    throw new ApiError(res.status, message);
+  }
+  return res.blob();
+}
 export const api = {
   snapshot: (date?: string) =>
     apiRequest<AppState>('/frontend-state' + (date ? '?date=' + encodeURIComponent(date) : '')),
@@ -116,6 +137,7 @@ export const api = {
                 },
                 qaoa: { p: config.p, warm_start: config.warmStart ?? false },
                 date: config.date,
+                distribution_start_time: config.distributionStartTime,
               },
         ),
       },

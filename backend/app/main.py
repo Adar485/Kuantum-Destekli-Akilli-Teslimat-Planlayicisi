@@ -116,6 +116,7 @@ def create_app(settings=None, database=None):
         locations,
         lifecycle,
         road_geometry,
+        route_report,
         quantum_capabilities,
     )
     from app.schemas.responses import ErrorOut
@@ -132,6 +133,7 @@ def create_app(settings=None, database=None):
         locations,
         lifecycle,
         road_geometry,
+        route_report,
         quantum_capabilities,
     ):
         app.include_router(

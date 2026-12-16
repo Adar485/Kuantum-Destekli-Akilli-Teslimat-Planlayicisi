@@ -62,7 +62,7 @@ export function DriverPage() {
                 <p>Kolay gelsin,</p>
                 <h2>{v?.driver.split(' ')[0]} 👋</h2>
               </div>
-              <Tag tone="green">Plan v{data.plan.version}</Tag>
+              <Tag tone="green">Aktif plan</Tag>
             </div>
             <div className="driver-daily-progress">
               <span>
@@ -191,8 +191,8 @@ export function DriverPage() {
         >
           <div className="modal-body">
             <p>
-              Paketin alıcıya teslim edildiğini onaylıyor musunuz? Bu işlem teslimat kaydını ve
-              planın veri sürümünü günceller.
+              Paketin alıcıya teslim edildiğini onaylıyor musunuz? Bu işlem teslimat kaydını
+              günceller.
             </p>
           </div>
           <div className="modal-footer">

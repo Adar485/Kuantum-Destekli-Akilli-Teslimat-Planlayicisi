@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ArrowRight,
   Check,
-  Clock3,
   Pencil,
   Plus,
   Search,
@@ -38,8 +37,6 @@ function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: () => v
           driver: f.get('driver'),
           capacityKg: Number(f.get('capacityKg')),
           capacityM3: Number(f.get('capacityM3')),
-          shiftStart: f.get('shiftStart'),
-          shiftEnd: f.get('shiftEnd'),
           available: f.get('available') === 'on',
         },
         vehicle?.id,
@@ -54,7 +51,7 @@ function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: () => v
   return (
     <Modal
       title={vehicle ? 'Araç bilgilerini düzenle' : 'Filoya araç ekle'}
-      description="Kapasiteler ve vardiya saatleri planlama sınırlarını belirler."
+      description="Kapasiteler planlama sınırlarını belirler."
       onClose={onClose}
     >
       <form onSubmit={submit}>
@@ -114,22 +111,6 @@ function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: () => v
               max="1000"
               step="0.1"
               defaultValue={vehicle?.capacityM3 ?? 5}
-            />
-          </Field>
-          <Field label="Vardiya başlangıcı">
-            <input
-              name="shiftStart"
-              type="time"
-              required
-              defaultValue={vehicle?.shiftStart ?? '08:00'}
-            />
-          </Field>
-          <Field label="Vardiya bitişi">
-            <input
-              name="shiftEnd"
-              type="time"
-              required
-              defaultValue={vehicle?.shiftEnd ?? '18:00'}
             />
           </Field>
           <label className="checkbox-label span-2">
@@ -281,10 +262,6 @@ export function FleetPage() {
                   <strong>{v.driver}</strong>
                   <small>Atanmış sürücü</small>
                 </div>
-                <span className="shift-label">
-                  <Clock3 size={13} />
-                  {v.shiftStart}–{v.shiftEnd}
-                </span>
               </div>
               <div className="vehicle-capacity">
                 <div>

@@ -58,12 +58,3 @@ export function parseOrderCsv(
 export function orderCsvTemplate() {
   return Papa.unparse({ fields: [...CSV_COLUMNS], data: [] });
 }
-export function exportOrdersCsv(orders: Order[]) {
-  return (
-    '\uFEFF' +
-    Papa.unparse(
-      orders.map((o) => Object.fromEntries(CSV_COLUMNS.map((k) => [k, o[k]]))),
-      { escapeFormulae: true },
-    )
-  );
-}

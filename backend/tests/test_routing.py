@@ -65,11 +65,11 @@ def source():
 
 def test_pyvrp_multi_wave_and_ready_time():
     snapshot = source()
-    assignments, deferred = pyvrp_assign(snapshot, iterations=30000)
-    assert not deferred
+    assignments, unserved = pyvrp_assign(snapshot, iterations=30000)
+    assert not unserved
     routes = build_routes(snapshot, assignments)
     assert len(routes) == 2
-    assert validate(snapshot, routes, [], 0) == ([], 0)
+    assert validate(snapshot, routes, 0) == ([], 0)
     second = next(r for r in routes if any(s.get("order_id") == "b" for s in r["stops"]))
     assert second["start_at"] >= "2026-12-01T12:00:00+03:00"
 
@@ -84,10 +84,10 @@ def test_loaded_packages_cannot_receive_new_order_without_depot_return():
     snapshot["base_routes"][0]["stops"][1]["is_locked"] = True
     snapshot["kind"] = "REPLAN"
     invalid = build_routes(snapshot, {"v": [["a", "b"]]})
-    issues, _ = validate(snapshot, invalid, [], 0)
+    issues, _ = validate(snapshot, invalid, 0)
     assert any(e["code"] == "PACKAGE_NOT_LOADED" for e in issues)
     valid = build_routes(snapshot, {"v": [["a"], ["b"]]})
-    assert validate(snapshot, valid, [], 0) == ([], 0)
+    assert validate(snapshot, valid, 0) == ([], 0)
 
 
 def test_independent_validator_rejects_corrupt_distance_and_location():
@@ -111,16 +111,16 @@ def test_delivered_prefix_preserves_actual_timestamp_and_committed_schedule():
     snapshot["now"] = "2026-12-01T09:00:00+03:00"
     routes = build_routes(snapshot, {"v": [["a"], ["b"]]})
     assert routes[0]["stops"][1]["delivered_at"] == old["delivered_at"]
-    assert validate(snapshot, routes, [], 0) == ([], 0)
+    assert validate(snapshot, routes, 0) == ([], 0)
 
 
 def test_cancelled_customer_does_not_shift_pyvrp_customer_indices():
     snapshot = source()
     snapshot["orders"][0]["status"] = "CANCELLED"
-    assignments, deferred = pyvrp_assign(snapshot, iterations=3000)
-    assert not deferred
+    assignments, unserved = pyvrp_assign(snapshot, iterations=3000)
+    assert not unserved
     assert assignments == {"v": [["b"]]}
-    assert validate(snapshot, build_routes(snapshot, assignments), [], 0) == ([], 0)
+    assert validate(snapshot, build_routes(snapshot, assignments), 0) == ([], 0)
 
 
 def test_no_active_customers_does_not_call_an_empty_solver():
@@ -140,7 +140,7 @@ def test_replan_schedules_unstarted_base_and_new_vehicle_from_snapshot_time():
 
     assert [r["start_at"] for r in routes] == ["2026-12-01T10:46:00+00:00"] * 2
     assert routes[0]["stops"][0]["departure_at"] == "2026-12-01T10:56:00+00:00"
-    assert validate(snapshot, routes, [], 0) == ([], 0)
+    assert validate(snapshot, routes, 0) == ([], 0)
 
 
 def test_replan_selection_refreshes_an_untouched_overdue_wave():
@@ -149,11 +149,11 @@ def test_replan_selection_refreshes_an_untouched_overdue_wave():
     snapshot.update(kind="REPLAN", now="2026-12-01T13:46:00+03:00")
     assert snapshot["base_routes"][-1]["end_at"] < snapshot["now"]
 
-    routes, deferred = apply_selection(snapshot, {"patches": [], "new_orders": []}, [])
+    routes = apply_selection(snapshot, {"patches": [], "new_orders": []}, [])
 
     assert routes[0]["start_at"] == snapshot["now"]
     assert routes[1]["start_at"] == routes[0]["end_at"]
-    assert validate(snapshot, routes, deferred, 0) == ([], 0)
+    assert validate(snapshot, routes, 0) == ([], 0)
 
 
 def test_started_wave_preserves_delivery_before_replan_and_does_not_repeat_vehicle_delay():
@@ -180,7 +180,7 @@ def test_started_wave_preserves_delivery_before_replan_and_does_not_repeat_vehic
     assert routes[0]["stops"][2]["arrival_at"] == "2026-12-01T13:49:00+03:00"
     assert routes[1]["start_at"] == routes[0]["end_at"]
     assert routes[1]["stops"][1]["arrival_at"] == "2026-12-01T14:04:00+03:00"
-    assert validate(snapshot, routes, [], 0) == ([], 0)
+    assert validate(snapshot, routes, 0) == ([], 0)
 
 
 def test_replan_capture_on_another_date_does_not_shift_the_plan_day():
@@ -191,18 +191,51 @@ def test_replan_capture_on_another_date_does_not_shift_the_plan_day():
     routes = build_routes(snapshot, {"v": [["a"], ["b"]]})
 
     assert routes == snapshot["base_routes"]
-    assert validate(snapshot, routes, [], 0) == ([], 0)
+    assert validate(snapshot, routes, 0) == ([], 0)
 
 
-def test_pyvrp_neighbourhood_respects_replan_clock_and_vehicle_shift():
+def test_pyvrp_ignores_shift_and_depot_hours_but_respects_replan_clock():
     snapshot = source()
-    snapshot["vehicles"].append({**snapshot["vehicles"][0], "id": "later"})
-    snapshot["vehicles"][0]["shift_end"] = "12:00"
-    snapshot["orders"][0]["window_end"] = "2026-12-01T13:50:00+03:00"
+    snapshot["vehicles"][0]["shift_end"] = "12:00"  # before "now": used to make the vehicle unusable
+    snapshot["depot"]["close_time"] = "12:00"
     snapshot.update(kind="REPLAN", now="2026-12-01T13:46:00+03:00")
 
-    assignments, deferred = pyvrp_assign(snapshot, iterations=3000)
+    assignments, unserved = pyvrp_assign(snapshot, iterations=3000)
+    routes = build_routes(snapshot, assignments)
 
-    assert assignments == {"later": [["b"]]}
-    assert deferred == ["a"]
-    assert validate(snapshot, build_routes(snapshot, assignments), deferred, 0) == ([], 0)
+    assert unserved == []
+    assert sorted(i for waves in assignments.values() for wave in waves for i in wave) == ["a", "b"]
+    assert all(r["start_at"] >= snapshot["now"] for r in routes)
+    assert validate(snapshot, routes, 0) == ([], 0)
+
+
+def test_route_starts_exactly_at_the_chosen_distribution_start():
+    snapshot = source()
+    snapshot["distribution_start"] = "2026-12-01T07:30:00+03:00"
+    snapshot["now"] = "2026-12-01T23:50:00+03:00"  # the moment of planning must not matter
+    routes = build_routes(snapshot, {"v": [["a"]]})
+
+    assert validate(snapshot, routes, 0, ["b"]) == ([], 0)  # only a patch candidate may skip b
+    assert routes[0]["start_at"] == snapshot["distribution_start"]
+    assert routes[0]["stops"][0]["arrival_at"] == snapshot["distribution_start"]
+
+
+def test_pyvrp_vehicles_start_at_the_distribution_start():
+    snapshot = source()
+    snapshot["distribution_start"] = "2026-12-01T07:30:00+03:00"
+    assignments, unserved = pyvrp_assign(snapshot, iterations=3000)
+    routes = build_routes(snapshot, assignments)
+
+    assert routes and all(r["start_at"] >= snapshot["distribution_start"] for r in routes)
+    assert validate(snapshot, routes, 0) == ([], 0)
+
+
+def test_without_a_start_time_the_route_leaves_just_in_time_for_its_first_window():
+    # Experiments / canonical runs have no distribution start: avoid idling at the depot from midnight.
+    snapshot = source()
+    routes = build_routes(snapshot, {"v": [["a"]]})
+
+    assert [i["code"] for i in validate(snapshot, routes, 0)[0]] == ["ORDER_COVERAGE"]  # b is not left out silently
+    assert validate(snapshot, routes, 0, ["b"]) == ([], 0)  # only a patch candidate may skip it
+    stop = routes[0]["stops"][1]
+    assert stop["arrival_at"] == stop["service_start_at"] == snapshot["orders"][0]["window_start"]

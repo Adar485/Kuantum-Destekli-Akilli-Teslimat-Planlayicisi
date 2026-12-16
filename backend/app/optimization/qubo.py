@@ -132,7 +132,9 @@ def build_qubo(pool, max_qubits=16):
 def all_energies(model):
     states = np.arange(2**model.n, dtype=np.uint64)
     bits = ((states[:, None] >> np.arange(model.n, dtype=np.uint64)) & 1).astype(np.int8)
-    energies = np.full(2**model.n, model.constant) + bits @ np.asarray(model.linear)
+    # bits are int8 to save memory; coefficients must be float64 or NumPy 2 raises OverflowError
+    # as soon as a penalty weight (e.g. 10002) does not fit in int8.
+    energies = np.full(2**model.n, float(model.constant)) + bits @ np.asarray(model.linear, dtype=np.float64)
     for (i, j), v in model.quadratic.items():
-        energies += v * bits[:, i] * bits[:, j]
+        energies += np.float64(v) * bits[:, i] * bits[:, j]
     return bits, energies

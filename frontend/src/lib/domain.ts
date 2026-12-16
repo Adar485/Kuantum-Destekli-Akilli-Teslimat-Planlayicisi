@@ -31,13 +31,10 @@ export const vehicleSchema = z
     driver: z.string().trim().min(2, 'Sürücü adı gerekli.'),
     capacityKg: z.number().positive().max(100000),
     capacityM3: z.number().positive().max(1000),
-    shiftStart: clock,
-    shiftEnd: clock,
+    // Vardiya artık planlamayı sınırlamaz; alanlar yalnızca API uyumluluğu için saklanır.
+    shiftStart: clock.default('08:00'),
+    shiftEnd: clock.default('18:00'),
     available: z.boolean(),
-  })
-  .refine((d) => d.shiftStart < d.shiftEnd, {
-    message: 'Vardiya bitişi başlangıçtan sonra olmalı.',
-    path: ['shiftEnd'],
   });
 export function validateOrder(input: unknown, existing: Order[], excludeId?: string) {
   const result = orderSchema.safeParse(input);
@@ -111,10 +108,6 @@ export function validatePlan(
       pos = o;
       if (assignments.has(o.id) && assignments.get(o.id) !== v.id) changes++;
     }
-    time +=
-      ((distance(pos, { lat: state.settings.depotLat, lng: state.settings.depotLng }) * 1.3) / 25) *
-      60;
-    if (time > clockMinutes(v.shiftEnd)) issues.push(`${v.plate} vardiyası aşılıyor.`);
     if (weight > v.capacityKg + 1e-6) issues.push(`${v.plate} ağırlık kapasitesi aşılıyor.`);
     if (volume > v.capacityM3 + 1e-6) issues.push(`${v.plate} hacim kapasitesi aşılıyor.`);
   }

@@ -29,7 +29,7 @@ def test_append_model_preserves_locked_assignment_and_source():
     assert needs_append_replan(snapshot, 2, 4)
     result = solve_append_replan(snapshot, config(), 4, 45056, 30, lambda: None, fake_samples)
     assert result["routes"], result
-    assert validate(snapshot, result["routes"], [], 0) == ([], 0)
+    assert validate(snapshot, result["routes"], 0) == ([], 0)
     assert assignment_map(result["routes"])["a"] == "v"
     assert result["routes"][0]["stops"][1]["is_locked"]
     assert result["metrics"]["formulation"] == "DECOMPOSED_APPEND_ONLY_QAOA"

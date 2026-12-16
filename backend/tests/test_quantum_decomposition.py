@@ -83,7 +83,7 @@ def test_large_plan_partitions_and_records_only_real_per_part_counts():
         fake_samples,
         lambda metrics, quantum: progress.append((metrics, quantum)),
     )
-    assert validate(snap, result["routes"], [], 0) == ([], 0)
+    assert validate(snap, result["routes"], 0) == ([], 0)
     metrics = result["metrics"]
     assert metrics["formulation"] == "DECOMPOSED_DIRECT_QAOA"
     assert metrics["partition_count"] == metrics["completed_partitions"] == 3
@@ -107,10 +107,10 @@ def test_capacity_reload_and_previous_timing_are_preserved():
     assert model.feasible([1])
     routes = model.routes([1])
     assert len(routes) == 2 and routes[1]["start_at"] >= routes[0]["end_at"]
-    assert validate(snap, routes, [], 0) == ([], 0)
+    assert validate(snap, routes, 0) == ([], 0)
     result = solve_initial(snap, config(), 16, 1024, 30, lambda: None, fake_samples)
     assert len(result["routes"]) == 2
-    assert validate(snap, result["routes"], [], 0) == ([], 0)
+    assert validate(snap, result["routes"], 0) == ([], 0)
 
 
 def test_global_infeasibility_never_returns_a_partial_plan():
@@ -181,7 +181,7 @@ def test_real_aer_capacity_reload_without_classical_route_solver():
     )
     assert result["routes"]
     assert len(result["routes"]) == 2
-    assert validate(snap, result["routes"], [], 0) == ([], 0)
+    assert validate(snap, result["routes"], 0) == ([], 0)
     assert result["metrics"]["total_shots"] <= 2048
 
 

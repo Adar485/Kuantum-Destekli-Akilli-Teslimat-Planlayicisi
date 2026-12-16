@@ -23,9 +23,9 @@ from app.database.models import (
     Experiment,
 )
 from app.domain.enums import RunStatus, RunKind, SolverMode, TERMINAL, can_transition
-from app.domain.errors import optimization_error_message
+from app.domain.errors import OrdersUnplaceable, optimization_error_message
 from app.optimization.routing import pyvrp_assign
-from app.optimization.validation import build_routes, validate
+from app.optimization.validation import build_routes, unplaced_orders, unplaced_reasons, validate, validation_error_code
 from app.optimization.patches import generate_pool, apply_selection, canonical_hash
 from app.optimization.qubo import build_qubo
 from app.optimization.solvers import classical
@@ -196,7 +196,6 @@ class Worker:
             result = None
             pool = None
             routes = []
-            deferred = []
             changes = 0
             outcome = "NO_FEASIBLE_SELECTION"
             append_replan = False
@@ -210,14 +209,14 @@ class Worker:
                     RunStatus.SOLVING,
                     "PyVRP ile kapasite ve zaman pencereli başlangıç planı çözülüyor.",
                 )
-                assignments, deferred = pyvrp_assign(
+                assignments, unserved = pyvrp_assign(
                     source,
                     min(5, max(0.1, deadline - time.monotonic() - 1)),
                     check=check,
                 )
                 routes = build_routes(source, assignments)
-                outcome = "ORDERS_DEFERRED" if deferred else "IMPROVED"
-                if not routes:
+                outcome = "IMPROVED"
+                if not routes and not unserved:
                     outcome = "NO_FEASIBLE_SELECTION"
             elif kind == RunKind.INITIAL_PLAN or append_replan:
                 from app.optimization.initial_planning import solve_initial
@@ -399,7 +398,7 @@ class Worker:
                         / metrics["sample_count"]
                     )
                 if result["bits"] is not None:
-                    routes, deferred = apply_selection(source, pool, result["bits"])
+                    routes = apply_selection(source, pool, result["bits"])
                     metrics["selected_bits"] = result["bits"]
                     metrics["objective"] = result["objective"]
                     baseline = pool["rho"] * len(pool["new_orders"])
@@ -408,8 +407,6 @@ class Worker:
                           if source.get("selection_changed") or pool["broken_vehicles"] or result["objective"] < baseline - 1e-8
                         else "NO_IMPROVEMENT"
                     )
-                    if deferred:
-                        outcome = "ORDERS_DEFERRED"
             with self.database.transaction() as db:
                 observed = db.scalar(
                     select(OptimizationRun).where(OptimizationRun.id == identity).with_for_update()
@@ -427,10 +424,12 @@ class Worker:
                 "Çözüm, rota ve fiziksel teslimat kısıtları bağımsız olarak doğrulanıyor.",
             )
             if outcome != "NO_FEASIBLE_SELECTION":
-                issues, changes = validate(source, routes, deferred, budget)
+                unplaced = unplaced_orders(source, routes)
+                if unplaced:
+                    raise OrdersUnplaceable(unplaced_reasons(source, unplaced)[1])
+                issues, changes = validate(source, routes, budget)
                 if issues:
-                    raise ValueError("VALIDATION_FAILED: " + str(issues[:5]))
-            metrics["deferred_order_ids"] = deferred
+                    raise ValueError(validation_error_code(issues) + ": " + str(issues[:5]))
             metrics["changed_assignments"] = changes
             if source["matrix"]["provider"] == "OSRM":
                 from app.services.geometry import road_geometry
@@ -474,7 +473,7 @@ class Worker:
                 }
                 if (
                     routes
-                    and outcome in {"IMPROVED", "ORDERS_DEFERRED"}
+                    and outcome == "IMPROVED"
                     and not run.dataset_id
                     and not run.experiment_id
                 ):
@@ -505,7 +504,9 @@ class Worker:
                     run.status = RunStatus.FAILED
                     run.finished_at = utcnow()
                     run.error_code = code
-                    run.error_message = optimization_error_message(code)
+                    run.error_message = (
+                        exc.message if isinstance(exc, OrdersUnplaceable) else optimization_error_message(code)
+                    )
                     run.timing = {
                         "worker_ms": (time.monotonic() - started) * 1000,
                         "total_ms": (utcnow() - run.created_at).total_seconds() * 1000,

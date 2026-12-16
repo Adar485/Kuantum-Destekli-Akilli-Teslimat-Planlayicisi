@@ -90,7 +90,7 @@ def publish(db, p, identity, body, if_match=None):
     from .serialization import route_out
 
     routes = [route_out(db, r) for r in plan.routes]
-    issues, _ = validate(run.snapshot, routes, run.metrics.get("deferred_order_ids", []), run.change_budget)
+    issues, _ = validate(run.snapshot, routes, run.change_budget)
     if issues:
         raise DomainError(422, "PLAN_INVALID", "Plan kısıtları sağlanmıyor.", {"violations": issues})
     if current:
@@ -98,15 +98,14 @@ def publish(db, p, identity, body, if_match=None):
         db.flush()
     plan.status = PlanStatus.PUBLISHED
     plan.published_at = utcnow()
-    deferred = set(run.metrics.get("deferred_order_ids", []))
     assigned = {s.order_id for r in plan.routes for s in r.stops if s.order_id}
     previous_ids = {s.order_id for r in current.routes for s in r.stops if s.order_id} if current else set()
-    for order in db.scalars(select(Order).where(Order.org_id == p.org_id, Order.id.in_(previous_ids - assigned - deferred))):
+    for order in db.scalars(select(Order).where(Order.org_id == p.org_id, Order.id.in_(previous_ids - assigned))):
         if order.status == OrderStatus.PLANNED:
             order.status = OrderStatus.PENDING
-    for order in db.scalars(select(Order).where(Order.org_id == p.org_id, Order.id.in_(assigned | deferred))):
+    for order in db.scalars(select(Order).where(Order.org_id == p.org_id, Order.id.in_(assigned))):
         if order.status not in {OrderStatus.DELIVERED, OrderStatus.LOADED, OrderStatus.CANCELLED}:
-            order.status = OrderStatus.DEFERRED if order.id in deferred else OrderStatus.PLANNED
+            order.status = OrderStatus.PLANNED
     event_ids = run.snapshot.get("event_ids", [])
     for event in db.scalars(select(Event).where(Event.org_id == p.org_id, Event.id.in_(event_ids))):
         event.handled_run_id = run.id
@@ -151,9 +150,7 @@ def move_stop(db, p, identity, body, if_match):
         raise DomainError(422, "WAVE_BOUNDARY", "Duraklar dalgalar arasında bu işlemle taşınamaz.")
     assignments[vid][wa][ia], assignments[vid][wb][ib] = b, a
     proposal = build_routes(run.snapshot, assignments)
-    issues, changes = validate(
-        run.snapshot, proposal, run.metrics.get("deferred_order_ids", []), run.change_budget
-    )
+    issues, changes = validate(run.snapshot, proposal, run.change_budget)
     if issues:
         raise DomainError(
             422, "PLAN_INVALID", "Yeni sıra plan kısıtlarını ihlal ediyor.", {"violations": issues}

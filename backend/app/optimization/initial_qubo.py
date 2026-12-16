@@ -244,12 +244,13 @@ class InitialQubo(Qubo):
                 unused = unused or count == 0
         routes = self.routes(bits)
         served = {s["order_id"] for r in routes for s in r["stops"] if s.get("order_id")}
-        deferred = [
+        # Orders outside this group are covered by other groups; the final plan is checked globally.
+        outside = [
             o["id"]
             for o in self.snapshot["orders"]
             if o["id"] not in served and o["status"] not in {"CANCELLED", "UNSERVICEABLE"}
         ]
-        return not validate(self.snapshot, routes, deferred, 0)[0]
+        return not validate(self.snapshot, routes, 0, outside)[0]
 
     def warm_start_bits(self):
         # Optional deterministic seed only, not an optimised classical base plan.

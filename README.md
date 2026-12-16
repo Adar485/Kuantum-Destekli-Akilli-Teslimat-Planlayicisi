@@ -129,10 +129,10 @@ Araştırma odağımız, dinamik araç rotalamada **açık değişiklik bütçes
 
 - İlk planlamada küçük araç–sipariş problemlerini doğrudan QAOA ile çözüyoruz; klasik başlangıç zorunluluğu yoktur.
 - Yeniden planlamada doğrulanmış rota yamalarının birlikte seçimini kuantum modeline veriyoruz.
-- Yeni siparişin açıkça ertelenmesini, araç çatışmalarını ve değişiklik bütçesini aynı QUBO'da modelliyoruz.
+- Yeni siparişin plansız kalma seçeneğini (seçilirse çalıştırma başarısız olur), araç çatışmalarını ve değişiklik bütçesini aynı QUBO'da modelliyoruz.
 - Yüklenmiş paketleri başka araca aktarmayı ve kilitli/teslim edilmiş durakların bozulmasını engelliyoruz; yeni yük için depoya dönüş dalgası kullanıyoruz.
 - Karşılaştırmalı deneylerde aynı snapshot ve aynı kalıcı aday havuzunu kullanıyoruz. Rastgele örnekleme ve tavlama kontrolleri, tamamlanan aynı tohumlu QAOA çalıştırmasının gerçek örnekleme sayısını referans alıyor.
-- Başarıyı yalnız maliyetle ölçmüyoruz: geçerlilik, ertelenen sipariş, değişen atama, örnekleme maliyeti, devre derinliği ve kuyruk dahil süreyi kaydediyoruz.
+- Başarıyı yalnız maliyetle ölçmüyoruz: geçerlilik, değişen atama, örnekleme maliyeti, devre derinliği ve kuyruk dahil süreyi kaydediyoruz.
 
 Bunlar uygulanmış araştırma mekanizmalarıdır; akademik özgünlük ve performans üstünlüğü, literatür karşılaştırması ve çoklu veri kümesi/tohum deneyleriyle değerlendirilmelidir. Bir kuantum hızlanması sonucu iddia edilmez.
 

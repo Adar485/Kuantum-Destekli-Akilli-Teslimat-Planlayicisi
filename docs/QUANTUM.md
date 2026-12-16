@@ -8,11 +8,11 @@ Sipariş, araç, depo, temel rotalar, kilitli/teslim edilmiş duraklar ve işlen
 
 Adaylar; mevcut sırayı koruyarak yeniden zamanlama, yeni sipariş ekleme, depoya dönüşten sonraki yeni dalga, birden fazla yeni sipariş, izin verilen müşterinin başka araca aktarımı ve PyVRP komşuluk çözümleriyle üretilir. Her aday tam plan bağlamında bağımsız doğrulamadan geçer.
 
-Kilitleme, paket mülkiyeti, kapasite, hazır olma zamanı, teslimat penceresi, vardiya ve değişiklik bütçesi kontrol edilir. Araç üzerindeki pakete yeni araç atanamaz; yüklenmiş dalgaya depoya uğramadan yeni paket eklenemez.
+Kilitleme, paket mülkiyeti, kapasite, hazır olma zamanı, teslimat penceresi ve değişiklik bütçesi kontrol edilir. Araç üzerindeki pakete yeni araç atanamaz; yüklenmiş dalgaya depoya uğramadan yeni paket eklenemez.
 
 ## 2. QUBO değişkenleri ve koşullar
 
-Her yama için z_r ∈ {0,1}; her yeni sipariş için açık erteleme değişkeni u_i ∈ {0,1}; değişiklik bütçesi için sınırlı ikili slack bitleri y_j kullanılır.
+Her yama için z_r ∈ {0,1}; her yeni sipariş için dahili "atla" değişkeni u_i ∈ {0,1} (seçilirse sipariş plansız kalacağı için çalıştırma `ORDERS_UNPLACEABLE` ile başarısız olur, sipariş sessizce bırakılmaz); değişiklik bütçesi için sınırlı ikili slack bitleri y_j kullanılır.
 
 Amaç:
 
@@ -72,7 +72,7 @@ Gürültü modeli tek kübitte 0.001, CX üzerinde 0.01 depolarizasyon içerir; 
 
 Ham ölçümler arasından kapsama/onarım/araç çatışması ve değişiklik bütçesini sağlayan en iyi amaç değerli seçim alınır. Slack bitleri yardımcı temsildir; uygulama fizibilitesi gerçek eşitsizliklerle tekrar denetlenir. Sonrasında tüm rota planı bağımsız doğrulanır.
 
-Geçerli örnek bulunamaması NO_FEASIBLE_SELECTION; iyileşme bulunamaması NO_IMPROVEMENT olarak kaydedilir. Erteleme açıkça sonuçta listelenir. Kaynak revision değişmişse STALE olur. Kullanıcı yayımlamadan aktif plan değişmez.
+Geçerli örnek bulunamaması NO_FEASIBLE_SELECTION; iyileşme bulunamaması NO_IMPROVEMENT olarak kaydedilir. Rotaya yerleştirilemeyen sipariş olursa çalıştırma başarısız olur ve mesaj siparişleri (12 haneli numara) ve nedenini (saat aralığı kapanmış, kapasite aşımı, yerleştirilemedi) belirtir. Kaynak revision değişmişse STALE olur. Kullanıcı yayımlamadan aktif plan değişmez.
 
 ## 6. Deney adaleti ve ölçümler
 
@@ -80,7 +80,7 @@ Kanonik POST /experiments bir snapshot ve tek immutable patch_pool oluşturur. E
 
 Tam sayım küçük QUBO için referans optimum sağlar. Aynı tohum için tavlama/rastgele örnekleme, tamamlanmış ilk QAOA koşulunun toplam gerçek örnekleme sayısını referans alır; referans çalıştırma kimliği kaydedilir. Birden fazla QAOA konfigürasyonu varsa bütün koşulların eşit bütçeli olduğu varsayılmamalıdır. Süre sınırına çarpan kontroller için gerçek sample_count esas alınır.
 
-Kaydedilenler: amaç, erteleme, değişen atama, fiziksel ham geçerlilik oranı, optimuma erişim olasılığı, parametreler, değerlendirme sayısı, toplam shot, devre derinliği, iki kübit kapıları, aday havuzu hash'i, matris kaynağı, kuyruk/işçi/toplam süre. Referans tanılaması tamamlandıysa statevector prob_optimal teorik olasılık; shot/noisy/QPU kiplerinde son ölçümün deneysel oranıdır. Referans kapalı veya eksikse bu değer null olur.
+Kaydedilenler: amaç, değişen atama, fiziksel ham geçerlilik oranı, optimuma erişim olasılığı, parametreler, değerlendirme sayısı, toplam shot, devre derinliği, iki kübit kapıları, aday havuzu hash'i, matris kaynağı, kuyruk/işçi/toplam süre. Referans tanılaması tamamlandıysa statevector prob_optimal teorik olasılık; shot/noisy/QPU kiplerinde son ölçümün deneysel oranıdır. Referans kapalı veya eksikse bu değer null olur.
 
 Optimum bilgisi QAOA başlangıcı veya parametre aramasına verilmez. Küçük problemlerde optimum/olasılık raporlamak için yapılan klasik tam tarama bir tanılamadır; kuantum hızlanmasının kanıtı değildir.
 

@@ -443,7 +443,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <Truck />
               <span>
                 <strong>2. Filonuzu tanımlayın</strong>
-                <p>Ağırlık, hacim ve vardiya sınırlarını ayrı girin.</p>
+                <p>Ağırlık ve hacim sınırlarını ayrı girin.</p>
               </span>
             </div>
             <div>

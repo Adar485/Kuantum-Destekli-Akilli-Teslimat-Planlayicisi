@@ -9,7 +9,7 @@ import copy
 import math
 import time
 from .initial_qubo import InitialQubo, required_qubits
-from .validation import build_routes, validate, plan_cost, vehicle_available_at, dt
+from .validation import build_routes, validate, validation_error_code, plan_cost, vehicle_available_at, dt
 
 
 def eligible_orders(snapshot):
@@ -336,12 +336,14 @@ def solve_initial(
             }
     check()
     routes = build_routes(snapshot, assignments)
-    if validate(snapshot, routes, [], 0)[0]:
+    issues = validate(snapshot, routes, 0)[0]
+    if issues:
+        code = validation_error_code(issues)
         return {
             "routes": [],
             "quantum": representative,
-            "metrics": metrics("VALIDATION_FAILED"),
-            "error_code": "VALIDATION_FAILED",
+            "metrics": metrics(code),
+            "error_code": code,
         }
     if time.monotonic() > deadline:
         on_partition(metrics("COMPUTE_BUDGET_EXCEEDED"), representative)

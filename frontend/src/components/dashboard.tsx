@@ -40,7 +40,6 @@ export function Dashboard() {
         {
           date,
           source: 'api',
-          plan_version: data.plan.version,
           orders: orders.length,
           delivered,
           pending,
@@ -111,7 +110,7 @@ export function Dashboard() {
           <div className="map-card-footer">
             <span>
               <span className="live-dot" />
-              Yayımlanmış plan <strong>v{data.plan.version}</strong>
+              Yayımlanmış plan
             </span>
             <span>
               <MapPin size={13} />

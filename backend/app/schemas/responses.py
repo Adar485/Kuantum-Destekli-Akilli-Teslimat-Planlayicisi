@@ -364,6 +364,7 @@ class FrontRunConfig(Output):
     shots: int
     p: int
     date: date
+    distributionStartTime: str | None = None
 
 
 class FrontRunEvent(Output):
@@ -401,7 +402,7 @@ class FrontOrder(Output):
     windowStart: str
     windowEnd: str
     date: date
-    status: Literal["pending", "planned", "loaded", "delivered", "cancelled", "deferred", "unserviceable"]
+    status: Literal["pending", "planned", "loaded", "delivered", "cancelled", "unserviceable"]
     locationVerified: bool
     packageLocation: str
     priority: Literal["normal", "high"]

@@ -72,7 +72,7 @@ export function RoutesPage() {
           variant="secondary"
           icon={Download}
           onClick={() =>
-            downloadFile(`teslimat-plani-v${plan.version}.json`, JSON.stringify(plan, null, 2))
+            downloadFile(`teslimat-plani-${date}.json`, JSON.stringify(plan, null, 2))
           }
         >
           Planı indir
@@ -87,14 +87,14 @@ export function RoutesPage() {
             className={!showDraft || !data.draft ? 'active' : ''}
             onClick={() => setShowDraft(false)}
           >
-            Yayımlanan plan <span>v{data.plan.version}</span>
+            Yayımlanan plan
           </button>
           <button
             disabled={!data.draft}
             className={showDraft && data.draft ? 'active' : ''}
             onClick={() => setShowDraft(true)}
           >
-            Taslak {data.draft && <span>v{data.draft.version}</span>}
+            Taslak
           </button>
         </div>
         <div className="plan-toolbar-right">
@@ -201,7 +201,7 @@ export function RoutesPage() {
                       <small>
                         {route.startAt
                           ? `Planlanan başlangıç · ${timeLabel(route.startAt)}`
-                          : `Vardiya başlangıcı · ${v.shiftStart}`}
+                          : 'Başlangıç saati plan onayında hesaplanır'}
                       </small>
                     </div>
                   </li>
@@ -278,7 +278,7 @@ export function RoutesPage() {
                       <small>
                         {route.endAt
                           ? `Tahmini dönüş · ${timeLabel(route.endAt)}`
-                          : `Vardiya sonu · ${v.shiftEnd}`}
+                          : 'Dönüş saati plan onayında hesaplanır'}
                       </small>
                     </div>
                   </li>
@@ -317,7 +317,7 @@ export function RoutesPage() {
               <div>
                 <ShieldCheck size={17} />
                 <span>
-                  Plan v{plan.version}
+                  Teslimat planı
                   <small>
                     {routes.length} araç · {routes.reduce((n, r) => n + r.stops.length, 0)} teslimat
                     noktası
@@ -348,7 +348,7 @@ export function RoutesPage() {
       {confirm && (
         <Modal
           title="Planı sahaya yayımla"
-          description={`Plan v${data.draft?.version} sürücü ekranındaki aktif plan olacak.`}
+          description="Bu taslak sürücü ekranındaki aktif plan olacak."
           onClose={() => setConfirm(false)}
         >
           <div className="modal-body">

@@ -61,6 +61,7 @@
 | GET | /api/v1/registration-requests | Registration Requests |
 | POST | /api/v1/registration-requests/{identity}/approve | Approve Registration |
 | POST | /api/v1/registration-requests/{identity}/reject | Reject Registration |
+| GET | /api/v1/route-report.pdf | Route Report Pdf |
 | POST | /api/v1/runs | Create Run |
 | GET | /api/v1/runs | List Runs |
 | GET | /api/v1/runs/{identity} | Get Run |
@@ -81,7 +82,7 @@
 | PATCH | /api/v1/vehicles/{identity} | Patch Vehicle |
 | DELETE | /api/v1/vehicles/{identity} | Delete Vehicle |
 
-Toplam 76 HTTP işlemi. SSE uçları aynı çalıştırmayı izler; yeni iş başlatmaz.
+Toplam 77 HTTP işlemi. SSE uçları aynı çalıştırmayı izler; yeni iş başlatmaz.
 
 ## İstek ve yanıt kuralları
 

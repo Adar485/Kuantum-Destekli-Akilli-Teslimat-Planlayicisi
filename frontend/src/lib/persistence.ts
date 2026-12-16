@@ -67,7 +67,6 @@ export const storedSchema: z.ZodType<AppState> = z
           'loaded',
           'delivered',
           'cancelled',
-          'deferred',
           'unserviceable',
         ]),
         packageLocation: z.string(),

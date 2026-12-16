@@ -23,15 +23,32 @@ def stamp(value):
     return value.isoformat()
 
 
+def distribution_start(snapshot):
+    """The user-chosen distribution start (aware datetime) or None for runs without one (experiments)."""
+    value = snapshot.get("distribution_start")
+    return dt(value) if value else None
+
+
 def replan_time(snapshot):
-    now = dt(snapshot.get("now")) if snapshot.get("kind") == "REPLAN" else None
+    """Moment from which a re-plan resumes: the chosen distribution start, never the wall-clock "now"."""
+    if snapshot.get("kind") != "REPLAN":
+        return None
+    start = distribution_start(snapshot)
+    if start is not None:
+        return start
+    now = dt(snapshot.get("now"))
     if now is not None and now.astimezone(LOCAL).date().isoformat() == snapshot["plan_date"]:
         return now
     return None
 
 
 def vehicle_available_at(snapshot, vehicle):
-    opening = max(at(snapshot, vehicle["shift_start"]), at(snapshot, snapshot["depot"]["open_time"]))
+    """Earliest moment a vehicle may leave the depot: the distribution start. Shift and depot hours are
+    not limits. Runs without a start time (experiments) fall back to the beginning of the plan day."""
+    start = distribution_start(snapshot)
+    if start is not None:
+        return start
+    opening = at(snapshot, "00:00")
     now = replan_time(snapshot)
     return max(opening, now) if now is not None else opening
 
@@ -78,7 +95,16 @@ def build_routes(snapshot, assignments):
             ready = max(
                 [dt(orders[i]["ready_at"]) for i in identities if orders[i].get("ready_at")] + [available]
             )
-            start = dt(previous["start_at"]) if started else ready
+            if started:
+                start = dt(previous["start_at"])
+            elif distribution_start(snapshot) is not None:
+                start = ready
+            else:
+                # No chosen start (experiments): leave just in time for the first window instead of
+                # idling at the depot from midnight.
+                first = identities[0]
+                lead = depot["loading_time_s"] + matrix["durations_s"][0][indices[first]]
+                start = max(ready, dt(orders[first]["window_start"]) - timedelta(seconds=lead))
             cursor = start + timedelta(seconds=depot["loading_time_s"])
             weight = sum(orders[i]["weight_g"] for i in identities)
             volume = sum(orders[i]["volume_cm3"] for i in identities)
@@ -178,7 +204,75 @@ def build_routes(snapshot, assignments):
     return routes
 
 
-def validate(snapshot, routes, deferred=(), budget=None):
+def unplaced_orders(snapshot, routes):
+    """Ids of selected (not cancelled) orders that no route serves."""
+    served = {s["order_id"] for r in routes for s in r["stops"] if s.get("order_id")}
+    return [
+        o["id"]
+        for o in snapshot["orders"]
+        if o["id"] not in served and o["status"] not in {"CANCELLED", "UNSERVICEABLE"}
+    ]
+
+
+def _order_list(orders):
+    shown = [str(o.get("external_id") or o["id"]) for o in orders[:10]]
+    extra = len(orders) - len(shown)
+    return ", ".join(shown) + (f" ve {extra} sipariş daha" if extra > 0 else "")
+
+
+def unplaced_reasons(snapshot, unplaced):
+    """Why each unplaceable order is not in a route, plus a plain-Turkish message naming the orders."""
+    orders = {o["id"]: o for o in snapshot["orders"]}
+    now = replan_time(snapshot)
+    vehicles = [v for v in snapshot["vehicles"] if v.get("is_active", True)]
+    reasons = {}
+    for identity in unplaced:
+        order = orders[identity]
+        if now is not None and dt(order["window_end"]) < now:
+            reasons[identity] = "WINDOW_CLOSED"
+        elif not any(
+            order["weight_g"] <= v["capacity_weight_g"] and order["volume_cm3"] <= v["capacity_volume_cm3"]
+            for v in vehicles
+        ):
+            reasons[identity] = "CAPACITY"
+        else:
+            reasons[identity] = "NO_FIT"
+    parts = []
+    closed = [orders[i] for i, r in reasons.items() if r == "WINDOW_CLOSED"]
+    if closed:
+        latest = max(dt(o["window_end"]) for o in closed).astimezone(LOCAL).strftime("%H:%M")
+        parts.append(
+            f"{_order_list(closed)} numaralı siparişlerin teslimat saat aralığı, dağıtımın başlayacağı "
+            f"saatten önce kapanmış (en geç {latest}). Teslimat saat aralığını genişletin."
+        )
+    big = [orders[i] for i, r in reasons.items() if r == "CAPACITY"]
+    if big:
+        parts.append(
+            f"{_order_list(big)} numaralı siparişler hiçbir aracın ağırlık veya hacim kapasitesine sığmıyor."
+        )
+    other = [orders[i] for i, r in reasons.items() if r == "NO_FIT"]
+    if other:
+        parts.append(
+            f"{_order_list(other)} numaralı siparişler mevcut araçlar ve zaman kurallarıyla bir rotaya "
+            "yerleştirilemedi."
+        )
+    summary = "Bazı siparişler rotaya yerleştirilemediği için plan oluşturulmadı. " + " ".join(parts)
+    return reasons, summary.strip()
+
+
+def validation_error_code(issues):
+    """Most specific user-facing failure code for a list of validate() issues."""
+    codes = {issue["code"] for issue in issues}
+    if codes == {"TIME_WINDOW"}:
+        return "VALIDATION_TIME_WINDOW"
+    if codes and codes <= {"CAPACITY_WEIGHT", "CAPACITY_VOLUME"}:
+        return "VALIDATION_CAPACITY"
+    return "VALIDATION_FAILED"
+
+
+def validate(snapshot, routes, budget=None, partial=()):
+    # partial: orders that a candidate patch intentionally does not cover (patch generation only);
+    # a final plan must cover every selected order exactly once.
     orders = {o["id"]: o for o in snapshot["orders"]}
     vehicles = {v["id"]: v for v in snapshot["vehicles"]}
     indices = {o["id"]: i + 1 for i, o in enumerate(snapshot["orders"])}
@@ -189,14 +283,14 @@ def validate(snapshot, routes, deferred=(), budget=None):
         issues.append({"code": code, "vehicle_id": vehicle, "order_id": order, "message": code})
 
     counts = Counter(s["order_id"] for r in routes for s in r["stops"] if s.get("order_id"))
-    deferred = set(deferred)
+    partial = set(partial)
     for identity, order in orders.items():
         if order["status"] in {"CANCELLED", "UNSERVICEABLE"}:
             if counts[identity]:
                 fail("CANCELLED_ORDER_PRESENT", order=identity)
-        elif identity in deferred:
-            if order["status"] in {"LOADED", "DELIVERED"} or counts[identity]:
-                fail("INVALID_DEFERRAL", order=identity)
+        elif identity in partial:
+            if order["status"] in {"LOADED", "DELIVERED"}:
+                fail("ORDER_COVERAGE", order=identity)
         elif counts[identity] != 1:
             fail("ORDER_COVERAGE", order=identity)
     for identity in counts:
@@ -223,12 +317,6 @@ def validate(snapshot, routes, deferred=(), budget=None):
             fail("CAPACITY_WEIGHT", vid)
         if route["load_volume_cm3"] > vehicle["capacity_volume_cm3"]:
             fail("CAPACITY_VOLUME", vid)
-        if dt(route["start_at"]) < max(
-            at(snapshot, vehicle["shift_start"]), at(snapshot, snapshot["depot"]["open_time"])
-        ) or dt(route["end_at"]) > min(
-            at(snapshot, vehicle["shift_end"]), at(snapshot, snapshot["depot"]["close_time"])
-        ):
-            fail("SHIFT_WINDOW", vid)
         if (
             not route["stops"]
             or route["stops"][0]["stop_type"] != "DEPOT_START"

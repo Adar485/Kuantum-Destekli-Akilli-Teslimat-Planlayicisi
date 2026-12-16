@@ -24,6 +24,19 @@ def location(item):
     return {"lat": float(item.lat), "lng": float(item.lng)}
 
 
+def visible_status(order):
+    # Legacy DEFERRED rows (the concept was removed) are shown as pending.
+    value = order.status.value
+    return "PENDING" if value == "DEFERRED" else value
+
+
+def run_error_text(run):
+    # Unplaceable-order failures carry a message that names the orders; others use the catalogue.
+    if run.error_code == "ORDERS_UNPLACEABLE" and run.error_message:
+        return run.error_message
+    return optimization_error_message(run.error_code)
+
+
 def order_out(order):
     return {
         "city": order.city,
@@ -39,7 +52,7 @@ def order_out(order):
         "ready_at": iso(order.ready_at),
         "window_start": iso(order.window_start),
         "window_end": iso(order.window_end),
-        "status": order.status.value,
+        "status": visible_status(order),
         "created_at": iso(order.created_at),
         "updated_at": iso(order.updated_at),
     }
@@ -202,7 +215,7 @@ def run_out(run):
             "snapshot_hash",
         )
     } | {
-        "error_message": optimization_error_message(run.error_code) if run.error_code else run.error_message,
+        "error_message": run_error_text(run) if run.error_code else run.error_message,
         "kind": run.kind.value,
         "solver_mode": run.solver_mode.value,
         "status": run.status.value,
@@ -229,7 +242,7 @@ def frontend_order(order):
         "windowStart": order.window_start.astimezone(LOCAL).strftime("%H:%M"),
         "windowEnd": order.window_end.astimezone(LOCAL).strftime("%H:%M"),
         "date": str(order.window_start.astimezone(LOCAL).date()),
-        "status": order.status.value.lower(),
+        "status": visible_status(order).lower(),
         "locationVerified": order.location_verified,
         "packageLocation": order.loaded_vehicle_id or "depot",
         "priority": order.priority,
@@ -364,15 +377,23 @@ def frontend_run(db, run):
                     else "SOLVING_CLASSICAL",
                 }.get(e.status.value, e.status.value),
                 "at": iso(e.created_at),
-                "message": optimization_error_message(run.error_code)
+                "message": run_error_text(run)
                 if e.status == RunStatus.FAILED and run.error_code
                 else e.message,
             }
             for e in events
         ],
-        "diagnostics": [optimization_error_message(run.error_code)]
+        "diagnostics": [run_error_text(run)]
         if run.error_code
-        else ([run.error_message] if run.error_message else ([run.outcome] if run.outcome else [])),
+        else (
+            [run.error_message]
+            if run.error_message
+            else (
+                [run.outcome]
+                if run.outcome
+                else []
+            )
+        ),
         "elapsedSeconds": float(run.timing.get("total_ms", 0)) / 1000,
         "metrics": {key: value for key, value in run.metrics.items() if key != "quantum_partitions"}
         | (

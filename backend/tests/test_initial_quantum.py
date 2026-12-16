@@ -133,7 +133,7 @@ def test_direct_real_aer(backend, warm):
         30,
     )
     assert result["bits"] is not None
-    assert validate(model.snapshot, model.routes(result["bits"]), [], 0) == ([], 0)
+    assert validate(model.snapshot, model.routes(result["bits"]), 0) == ([], 0)
     assert sum(result["counts"].values()) == 1024
     assert result["quantum"]["qubo"]["formulation"] == "DIRECT_VEHICLE_POSITION"
     assert result["metrics"]["total_shots"] <= 4096

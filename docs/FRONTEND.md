@@ -23,11 +23,11 @@ Backend uygulaması backend/ klasöründe tamamlanmıştır. Giriş, kayıt, ope
 | `/sifremi-unuttum`  | Şifre sıfırlama bağlantısı isteme                         |
 | `/sifre-sifirla`    | Bağlantı belirteciyle yeni şifre                          |
 | `/`                 | Günlük operasyon, sayımlar, harita ve hareketler          |
-| `/siparisler`       | Sipariş formu, filtreler, CSV içe/dışa aktarımı           |
-| `/filo`             | Araçlar, kapasite ve vardiya yönetimi                     |
+| `/siparisler`       | Sipariş formu, filtreler, CSV ile içe aktarım             |
+| `/filo`             | Araçlar ve kapasite yönetimi                              |
 | `/rotalar`          | Rota, duraklar, taslak kontrolü ve yayımlama              |
 | `/yeniden-planlama` | Değişiklik bütçesi, çözüm yöntemi ve plan karşılaştırması |
-| `/isler`            | Sunucu iş aşamaları, iptal ve sonuç                       |
+| `/isler`            | Sunucu iş aşamaları, iptal, sonuç ve rota raporu (PDF)    |
 | `/deneyler`         | Anonim veri kümesi kimliğiyle deney ve karşılaştırma      |
 | `/surucu`           | Atanmış rota, yola çıkış, gecikme ve teslimat             |
 | `/ayarlar`          | İşletme, depo, tercihler ve veri dışa aktarma             |

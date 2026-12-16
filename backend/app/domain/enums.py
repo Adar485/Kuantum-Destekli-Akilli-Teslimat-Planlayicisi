@@ -19,7 +19,7 @@ class OrderStatus(StringEnum):
     LOADED = "LOADED"
     DELIVERED = "DELIVERED"
     CANCELLED = "CANCELLED"
-    DEFERRED = "DEFERRED"
+    DEFERRED = "DEFERRED"  # legacy: never set any more; old rows are migrated to PENDING
     UNSERVICEABLE = "UNSERVICEABLE"
 
 

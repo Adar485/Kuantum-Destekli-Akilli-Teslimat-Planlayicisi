@@ -21,9 +21,21 @@ from app.schemas.requests import FrontendRun, QuantumConfig
 from .common import org_lock, active, scoped, iso, today, audit, local_datetime
 from .serialization import order_out, vehicle_out, depot_out, settings_out, route_out
 from app.optimization.patches import canonical_hash
+from app.optimization.distribution_start import distribution_start_at, start_time_message
+from .planned_release import release_planned
 
 
-def snapshot(db, p, day, base=None, kind="INITIAL_PLAN", *, vehicle_ids=None, order_ids=None):
+def snapshot(
+    db,
+    p,
+    day,
+    base=None,
+    kind="INITIAL_PLAN",
+    *,
+    vehicle_ids=None,
+    order_ids=None,
+    distribution_start=None,
+):
     depot = db.scalar(select(Depot).where(Depot.org_id == p.org_id))
     settings = db.scalar(select(SystemSettings).where(SystemSettings.org_id == p.org_id))
     if not depot or not settings:
@@ -141,12 +153,17 @@ def snapshot(db, p, day, base=None, kind="INITIAL_PLAN", *, vehicle_ids=None, or
         for route in routes:
             route["stops"] = [s for s in route["stops"] if not s["order_id"] or s["order_id"] in kept_orders]
         routes = [r for r in routes if any(s["order_id"] for s in r["stops"])]
+    if has_selection and base:
+        # PLANNED orders stay reusable: release them so they are planned again like new orders.
+        routes, released = release_planned(routes, orders)
+        selection_changed = selection_changed or released
     for route in routes:
         for stop in route["stops"]:
             stop.pop("order", None)
     source = {
         "plan_date": str(day),
         "now": iso(utcnow()),
+        "distribution_start": iso(distribution_start) if distribution_start else None,
         "kind": kind,
         "depot": depot_out(depot),
         "settings": settings_out(settings),
@@ -294,6 +311,7 @@ def create_run(db, p, body, frontend=False):
             "p": body.qaoa.p,
             "warmStart": body.qaoa.warm_start,
             "date": str(day),
+            "distributionStartTime": body.distribution_start_time.strftime("%H:%M"),
         }
     else:
         kind = body.kind
@@ -310,6 +328,9 @@ def create_run(db, p, body, frontend=False):
             raise DomainError(409, "VERSION_CONFLICT", "Temel plan artık aktif değil.")
         trigger = scoped(db, Event, body.trigger_event_id, p.org_id) if body.trigger_event_id else None
         validate_quantum(config, settings)
+    start_at = (
+        distribution_start_at(day, body.distribution_start_time) if body.distribution_start_time else None
+    )
     if kind == RunKind.INITIAL_PLAN and active(db, p.org_id, day):
         raise DomainError(
             409,
@@ -317,7 +338,20 @@ def create_run(db, p, body, frontend=False):
             "Bu gün için aktif plan var. Yeniden planlama kullanın.",
         )
     has_selection = body.vehicle_ids is not None or body.order_ids is not None
-    source = snapshot(db, p, day, base, kind.value, vehicle_ids=body.vehicle_ids, order_ids=body.order_ids)
+    source = snapshot(
+        db,
+        p,
+        day,
+        base,
+        kind.value,
+        vehicle_ids=body.vehicle_ids,
+        order_ids=body.order_ids,
+        distribution_start=start_at,
+    )
+    if start_at is not None:
+        message, late_ids = start_time_message(source["orders"], start_at)
+        if message:
+            raise DomainError(422, "DISTRIBUTION_START_TOO_LATE", message, {"order_external_ids": late_ids})
     if front is not None:
         trigger_query = select(Event).where(Event.org_id == p.org_id, Event.handled_run_id.is_(None))
         if has_selection:

@@ -2,9 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSeed, TEST_DATE } from './fixtures/operational';
 import { buildPreviewPlan, validateOrder, validatePlan, vehicleSchema } from '../src/lib/domain';
-import { exportOrdersCsv, parseOrderCsv } from '../src/lib/csv';
+import Papa from 'papaparse';
+import { CSV_COLUMNS, parseOrderCsv } from '../src/lib/csv';
+import type { Order } from '../src/lib/types';
 import { parseStoredState } from '../src/lib/persistence';
 import type { RunConfig } from '../src/lib/types';
+// Sample input for the CSV import parser (export was removed from the app).
+const exportOrdersCsv = (orders: Order[]) =>
+  '\uFEFF' +
+  Papa.unparse(
+    orders.map((o) => Object.fromEntries(CSV_COLUMNS.map((k) => [k, o[k]]))),
+    { escapeFormulae: true },
+  );
 const config: RunConfig = {
   mode: 'classical',
   changeBudget: 0,
@@ -41,13 +50,14 @@ test('duplicate external IDs and invalid windows are rejected', () => {
     false,
   );
 });
-test('invalid capacities and overnight unsupported shifts are rejected', () => {
+test('invalid capacities are rejected; shift hours are optional and no longer limit a vehicle', () => {
   const v = createSeed().vehicles[0];
   assert.equal(vehicleSchema.safeParse({ ...v, capacityM3: 0 }).success, false);
-  assert.equal(
-    vehicleSchema.safeParse({ ...v, shiftStart: '20:00', shiftEnd: '08:00' }).success,
-    false,
-  );
+  const { shiftStart: _start, shiftEnd: _end, ...withoutShift } = v;
+  void _start;
+  void _end;
+  const parsed = vehicleSchema.safeParse(withoutShift);
+  assert.equal(parsed.success, true);
 });
 test('missing, duplicate, unverified and cross-vehicle packages cannot pass plan control', () => {
   const s = createSeed();

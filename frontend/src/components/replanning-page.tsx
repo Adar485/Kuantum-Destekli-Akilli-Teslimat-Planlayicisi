@@ -36,7 +36,7 @@ export function ReplanningPage() {
         <section className="card replan-config">
           <CardHeading
             title="Yeniden planlama ayarları"
-            subtitle={`Kaynak plan v${data.plan.version} · Veri sürümü ${data.revision}`}
+            subtitle="Yayımlanan plan temel alınır."
           />
           <div className="replan-config-body">
             <PlanningForm />
@@ -98,7 +98,6 @@ export function ReplanningPage() {
                 <div className="comparison-columns">
                   <div>
                     <span>Yayımlanan plan</span>
-                    <h3>v{data.plan.version}</h3>
                     <dl>
                       <div>
                         <dt>Mesafe</dt>
@@ -120,7 +119,6 @@ export function ReplanningPage() {
                   <div className="comparison-new">
                     <span>Yeni taslak</span>
                     <h3>
-                      v{draft.version}
                       <Tag tone={draft.validated ? 'green' : 'red'}>
                         {draft.validated ? 'Kısıt kontrolü geçti' : 'Kontrol gerekli'}
                       </Tag>

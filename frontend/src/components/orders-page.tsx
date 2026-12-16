@@ -4,7 +4,6 @@ import { useSearchParams } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
-  Download,
   Eye,
   FileUp,
   MapPin,
@@ -18,8 +17,7 @@ import {
 import { useApp } from './provider';
 import { Button, Empty, IconButton, Modal, PageHeading, Tag } from './ui';
 import { CsvImport, OrderDetails, OrderForm, orderLabels, orderTones } from './order-forms';
-import { downloadFile, number } from '@/lib/format';
-import { exportOrdersCsv } from '@/lib/csv';
+import { number } from '@/lib/format';
 import type { Order, OrderStatus } from '@/lib/types';
 export function OrdersPage() {
   const { data, date, cancelOrder, toast } = useApp();
@@ -54,11 +52,6 @@ export function OrdersPage() {
   const rows = filtered.slice((current - 1) * 10, current * 10);
   const allChecked = rows.length > 0 && rows.every((o) => selected.includes(o.id));
   const details = detail ? data.orders.find((o) => o.id === detail.id) : null;
-  function exportCsv() {
-    const list = selected.length ? filtered.filter((o) => selected.includes(o.id)) : filtered;
-    downloadFile(`siparisler-${date}.csv`, exportOrdersCsv(list), 'text/csv;charset=utf-8');
-    toast(`${list.length} sipariş dışa aktarıldı.`);
-  }
   return (
     <div className="page-enter">
       <PageHeading
@@ -94,7 +87,6 @@ export function OrdersPage() {
               'pending',
               'planned',
               'loaded',
-              'deferred',
               'delivered',
               'unserviceable',
             ] as const
@@ -137,14 +129,6 @@ export function OrdersPage() {
               onClick={() => setFilterOpen((s) => !s)}
             >
               Filtrele{district !== 'all' && <span className="filter-count">1</span>}
-            </Button>
-            <Button
-              variant="secondary"
-              icon={Download}
-              disabled={!filtered.length}
-              onClick={exportCsv}
-            >
-              {selected.length ? `${selected.length} seçili` : 'Dışa aktar'}
             </Button>
           </div>
         </div>
@@ -260,7 +244,7 @@ export function OrdersPage() {
                             label={`${o.externalId} ayrıntıları`}
                             onClick={() => setDetail(o)}
                           />
-                          {['pending', 'planned', 'deferred'].includes(o.status) && (
+                          {['pending', 'planned'].includes(o.status) && (
                             <>
                               {o.status === 'pending' && (
                                 <IconButton

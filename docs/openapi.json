@@ -9659,6 +9659,134 @@
         ]
       }
     },
+    "/api/v1/route-report.pdf": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Route Report Pdf",
+        "operationId": "route_report_pdf_api_v1_route_report_pdf_get",
+        "parameters": [
+          {
+            "name": "classical_run_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Tamamlanmış klasik (PyVRP vb.) çalıştırma",
+              "title": "Classical Run Id"
+            },
+            "description": "Tamamlanmış klasik (PyVRP vb.) çalıştırma"
+          },
+          {
+            "name": "quantum_run_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Tamamlanmış kuantum (QAOA) çalıştırma",
+              "title": "Quantum Run Id"
+            },
+            "description": "Tamamlanmış kuantum (QAOA) çalıştırma"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or CSRF denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Scoped resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version or state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate or queue limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "External service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/quantum/capabilities": {
       "get": {
         "tags": [
@@ -10868,7 +10996,6 @@
               "loaded",
               "delivered",
               "cancelled",
-              "deferred",
               "unserviceable"
             ],
             "title": "Status"
@@ -11208,6 +11335,17 @@
             "type": "string",
             "format": "date",
             "title": "Date"
+          },
+          "distributionStartTime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distributionstarttime"
           }
         },
         "type": "object",
@@ -11787,6 +11925,11 @@
             "type": "string",
             "format": "date",
             "title": "Date"
+          },
+          "distribution_start_time": {
+            "type": "string",
+            "format": "time",
+            "title": "Distribution Start Time"
           }
         },
         "additionalProperties": false,
@@ -11798,7 +11941,8 @@
           "stability",
           "compute_budget",
           "qaoa",
-          "date"
+          "date",
+          "distribution_start_time"
         ],
         "title": "FrontendRun"
       },
@@ -11915,12 +12059,14 @@
           "shiftStart": {
             "type": "string",
             "format": "time",
-            "title": "Shiftstart"
+            "title": "Shiftstart",
+            "default": "08:00:00"
           },
           "shiftEnd": {
             "type": "string",
             "format": "time",
-            "title": "Shiftend"
+            "title": "Shiftend",
+            "default": "18:00:00"
           },
           "available": {
             "type": "boolean",
@@ -11941,9 +12087,7 @@
           "name",
           "driver",
           "capacityKg",
-          "capacityM3",
-          "shiftStart",
-          "shiftEnd"
+          "capacityM3"
         ],
         "title": "FrontendVehicle"
       },
@@ -14008,6 +14152,18 @@
                 "type": "null"
               }
             ]
+          },
+          "distribution_start_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distribution Start Time"
           }
         },
         "additionalProperties": false,

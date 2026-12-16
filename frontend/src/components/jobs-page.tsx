@@ -8,6 +8,7 @@ import {
   CircleCheck,
   Download,
   FileClock,
+  FileText,
   LoaderCircle,
   Play,
   Square,
@@ -15,10 +16,90 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from './provider';
-import { Button, Empty, ErrorNote, Modal, PageHeading, Tag } from './ui';
+import { Button, Empty, ErrorNote, Field, Modal, PageHeading, Tag } from './ui';
 import { PlanningModal } from './planning-form';
 import { MODE_LABELS, STATUS_LABELS, TERMINAL } from '@/lib/types';
+import type { PlanningRun } from '@/lib/types';
+import { fetchRouteReportPdf } from '@/lib/api';
 import { downloadFile, timeLabel } from '@/lib/format';
+
+function RouteReportModal({ runs, onClose }: { runs: PlanningRun[]; onClose: () => void }) {
+  const { toast } = useApp();
+  const finished = runs.filter((r) => r.status === 'COMPLETED' && r.result);
+  const classicalRuns = finished.filter((r) => r.mode === 'classical');
+  const quantumRuns = finished.filter((r) => r.mode !== 'classical');
+  const [classicalId, setClassicalId] = useState(classicalRuns[0]?.id ?? ''),
+    [quantumId, setQuantumId] = useState(quantumRuns[0]?.id ?? ''),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  const label = (r: PlanningRun) =>
+    `${MODE_LABELS[r.mode]} · ${r.config.date} · ${timeLabel(r.createdAt)}`;
+  const dateOf = (id: string) => runs.find((r) => r.id === id)?.config.date;
+  const mismatch = classicalId && quantumId && dateOf(classicalId) !== dateOf(quantumId);
+  async function download() {
+    setBusy(true);
+    setError('');
+    try {
+      const pdf = await fetchRouteReportPdf(classicalId, quantumId);
+      downloadFile(`rota-raporu-${dateOf(classicalId) ?? ''}.pdf`, pdf, 'application/pdf');
+      toast('Rota raporu indirildi.');
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      title="Rota raporu (PDF)"
+      description="Her rota bir graf olarak çizilir: duraklar düğüm, yollar çizgi, çizgi üzerinde yol uzunluğu."
+      onClose={onClose}
+    >
+      <div className="modal-body">
+        <Field label="Klasik algoritma çalıştırması">
+          <select value={classicalId} onChange={(e) => setClassicalId(e.target.value)}>
+            {!classicalRuns.length && <option value="">Tamamlanmış klasik çalıştırma yok</option>}
+            {classicalRuns.map((r) => (
+              <option key={r.id} value={r.id}>
+                {label(r)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Kuantum algoritma çalıştırması">
+          <select value={quantumId} onChange={(e) => setQuantumId(e.target.value)}>
+            {!quantumRuns.length && <option value="">Tamamlanmış kuantum çalıştırma yok</option>}
+            {quantumRuns.map((r) => (
+              <option key={r.id} value={r.id}>
+                {label(r)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {mismatch && (
+          <ErrorNote>
+            Seçilen çalıştırmalar farklı tarihlere ait; karşılaştırma anlamlı olmayabilir.
+          </ErrorNote>
+        )}
+        {error && <ErrorNote>{error}</ErrorNote>}
+      </div>
+      <div className="modal-footer">
+        <Button variant="secondary" onClick={onClose}>
+          Vazgeç
+        </Button>
+        <Button
+          icon={FileText}
+          loading={busy}
+          disabled={!classicalId || !quantumId}
+          onClick={download}
+        >
+          PDF indir
+        </Button>
+      </div>
+    </Modal>
+  );
+}
 export function JobsPage() {
   const { data, cancelRun, deleteRun, toast } = useApp();
   const params = useSearchParams();
@@ -26,6 +107,7 @@ export function JobsPage() {
   const [deleteError, setDeleteError] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [selected, setSelected] = useState(params.get('run') ?? ''),
+    [report, setReport] = useState(false),
     [planning, setPlanning] = useState(false),
     [cancel, setCancel] = useState(false);
   const run = data.runs.find((r) => r.id === selected) ?? data.runs[0];
@@ -35,8 +117,6 @@ export function JobsPage() {
     NO_FEASIBLE_SELECTION:
       'Mevcut koşullar ve hesaplama bütçesiyle geçerli bir teslimat planı bulunamadı.',
     NO_IMPROVEMENT: 'Mevcut plandan daha iyi bir sonuç bulunamadı; yayımlanmış planınız korunuyor.',
-    ORDERS_DEFERRED:
-      'Bazı siparişler ertelendi. Yayımlamadan önce planı ve ertelenen siparişleri kontrol edin.',
   };
   const tone =
     run?.status === 'COMPLETED'
@@ -52,6 +132,9 @@ export function JobsPage() {
         title="İş takibi"
         description="Planlama işlerinin her aşamasını ve sonuçlarını takip edin."
       >
+        <Button variant="secondary" icon={FileText} onClick={() => setReport(true)}>
+          Rota raporu (PDF)
+        </Button>
         <Button icon={Play} onClick={() => setPlanning(true)}>
           Yeni planlama
         </Button>
@@ -81,7 +164,7 @@ export function JobsPage() {
                 <span>
                   <strong>{MODE_LABELS[r.mode]}</strong>
                   <small>
-                    {timeLabel(r.createdAt)} · Plan v{r.baseVersion}
+                    {timeLabel(r.createdAt)} · {r.config.date}
                   </small>
                   <Tag
                     tone={
@@ -107,10 +190,6 @@ export function JobsPage() {
                 </Tag>
               </div>
               <div className="job-metadata">
-                <div>
-                  <span>Kaynak veri sürümü</span>
-                  <strong>{run.baseVersion}</strong>
-                </div>
                 <div>
                   <span>Değişiklik bütçesi</span>
                   <strong>{run.config.changeBudget} müşteri</strong>
@@ -246,6 +325,7 @@ export function JobsPage() {
         </section>
       )}
       {planning && <PlanningModal onClose={() => setPlanning(false)} />}{' '}
+      {report && <RouteReportModal runs={data.runs} onClose={() => setReport(false)} />}
       {cancel && run && (
         <Modal
           title="Planlama işi iptal edilsin mi"

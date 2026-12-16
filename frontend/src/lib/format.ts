@@ -26,7 +26,7 @@ export const initials = (name: string) =>
     .map((s) => s[0])
     .join('')
     .toLocaleUpperCase('tr-TR');
-export function downloadFile(name: string, content: string, type = 'application/json') {
+export function downloadFile(name: string, content: BlobPart, type = 'application/json') {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement('a');
   a.href = url;
