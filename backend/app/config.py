@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -25,6 +26,11 @@ class Settings(BaseSettings):
     ibm_quantum_instance: str | None = None
     ibm_quantum_backend: str | None = None
     enable_qpu: bool = False
+    # "device": every optimiser step runs on the QPU (many jobs). "simulator": parameters are optimised
+    # locally (Aer, ideal) and only the final sampling runs on the QPU (one job per circuit).
+    ibm_quantum_optimizer: Literal["device", "simulator"] = "device"
+    # Stop submitting once the QPU time used by one run reaches this many seconds (None = no limit).
+    ibm_quantum_max_seconds: float | None = Field(default=None, gt=0)
     allowed_osrm_urls: list[str] = ["https://router.project-osrm.org", "http://127.0.0.1:5000"]
     artifact_dir: str = "var/artifacts"
     local_qubit_limit: int = Field(default=16, ge=1, le=16)

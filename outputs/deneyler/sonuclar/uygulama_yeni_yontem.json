@@ -1,0 +1,170 @@
+[
+ {
+  "senaryo": "3",
+  "tohum": 11,
+  "gecerli": true,
+  "tur": 2,
+  "km": 14.069,
+  "dk": 54.6,
+  "gruplar": [
+   2,
+   1
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "3",
+  "tohum": 22,
+  "gecerli": true,
+  "tur": 2,
+  "km": 14.069,
+  "dk": 54.6,
+  "gruplar": [
+   2,
+   1
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "3",
+  "tohum": 33,
+  "gecerli": true,
+  "tur": 2,
+  "km": 14.069,
+  "dk": 54.6,
+  "gruplar": [
+   2,
+   1
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "6",
+  "tohum": 11,
+  "gecerli": true,
+  "tur": 2,
+  "km": 31.53,
+  "dk": 107.23333333333333,
+  "gruplar": [
+   3,
+   3
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "6",
+  "tohum": 22,
+  "gecerli": true,
+  "tur": 2,
+  "km": 31.53,
+  "dk": 107.23333333333333,
+  "gruplar": [
+   3,
+   3
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "6",
+  "tohum": 33,
+  "gecerli": true,
+  "tur": 2,
+  "km": 31.53,
+  "dk": 107.23333333333333,
+  "gruplar": [
+   3,
+   3
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "8",
+  "tohum": 11,
+  "gecerli": true,
+  "tur": 2,
+  "km": 34.563,
+  "dk": 107.83333333333333,
+  "gruplar": [
+   4,
+   4
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "8",
+  "tohum": 22,
+  "gecerli": true,
+  "tur": 2,
+  "km": 34.078,
+  "dk": 107.68333333333334,
+  "gruplar": [
+   4,
+   4
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "8",
+  "tohum": 33,
+  "gecerli": true,
+  "tur": 2,
+  "km": 37.346,
+  "dk": 110.81666666666666,
+  "gruplar": [
+   4,
+   4
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "8-tek-arac",
+  "tohum": 11,
+  "gecerli": true,
+  "tur": 1,
+  "km": 32.245,
+  "dk": 93.93333333333334,
+  "gruplar": [
+   4,
+   4
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "8-tek-arac",
+  "tohum": 22,
+  "gecerli": true,
+  "tur": 1,
+  "km": 32.245,
+  "dk": 93.93333333333334,
+  "gruplar": [
+   4,
+   4
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ },
+ {
+  "senaryo": "8-tek-arac",
+  "tohum": 33,
+  "gecerli": true,
+  "tur": 1,
+  "km": 33.352,
+  "dk": 95.56666666666666,
+  "gruplar": [
+   4,
+   4
+  ],
+  "atis": 8192,
+  "politika": "proximity_sweep_groups_continued_in_one_tour"
+ }
+]

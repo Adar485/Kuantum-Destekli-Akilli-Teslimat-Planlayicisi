@@ -87,7 +87,8 @@ def test_large_plan_partitions_and_records_only_real_per_part_counts():
     metrics = result["metrics"]
     assert metrics["formulation"] == "DECOMPOSED_DIRECT_QAOA"
     assert metrics["partition_count"] == metrics["completed_partitions"] == 3
-    assert metrics["wave_count"] == 3
+    # The vehicle has room for everything: later groups continue the same tour.
+    assert metrics["wave_count"] == 1 and metrics["continued_partitions"] == 2
     assert metrics["global_optimality_guarantee"] is False
     assert metrics["classical_base_plan"] is False
     assert metrics["logical_qubits"] <= 4
@@ -95,8 +96,8 @@ def test_large_plan_partitions_and_records_only_real_per_part_counts():
     assert sum(result["quantum"]["counts"].values()) == result["quantum"]["final_shots"]
     assert result["quantum"] == metrics["quantum_partitions"][-1]["quantum"]
     assert metrics["partition_index"] == 3 and len(progress) == 3
-    assert plan_cost(snap, result["routes"]) == 10.8  # one fixed cost globally
-    assert metrics["objective"] == 10.8
+    assert plan_cost(snap, result["routes"]) == 10.6  # one fixed cost, one depot round trip
+    assert metrics["objective"] == 10.6
 
 
 def test_capacity_reload_and_previous_timing_are_preserved():
@@ -263,3 +264,77 @@ def test_partition_order_compares_timezone_instants():
     snap["orders"][0].update(window_start="2026-12-01T08:00:00+00:00", window_end="2026-12-01T09:00:00+00:00")
     snap["orders"][1].update(window_start="2026-12-01T08:00:00+03:00", window_end="2026-12-01T11:00:00+03:00")
     assert partition_orders(snap, 1) == [["order-1"], ["order-0"]]
+
+
+def around_depot(places):
+    """Orders at (east, north) offsets from the depot, in deadline order; distances are Manhattan."""
+    snap = expanded(len(places))
+    depot = snap["depot"]["location"]
+    points = [(0, 0), *places]
+    for index, (order, (x, y)) in enumerate(zip(snap["orders"], places)):
+        order["location"] = {**order["location"], "lat": depot["lat"] + y / 1000, "lng": depot["lng"] + x / 1000}
+        order.update(ready_at=None, window_end=f"2026-12-01T{12 + index:02d}:00:00+03:00")
+    meters = [[(abs(a - c) + abs(b - d)) * 100 for c, d in points] for a, b in points]
+    snap["matrix"]["distances_m"] = meters
+    snap["matrix"]["durations_s"] = [[m // 10 for m in row] for row in meters]
+    return snap
+
+
+def test_neighbours_share_a_group_and_groups_join_into_one_tour():
+    from app.optimization.initial_planning import partition_orders
+
+    # Deadline order alternates between the east and west sides of the depot.
+    snap = around_depot([(10, 1), (-10, 1), (10, -1), (-10, -1)])
+    groups = partition_orders(snap, 4)
+    assert sorted(sorted(g) for g in groups) == [["order-0", "order-2"], ["order-1", "order-3"]]
+    assert partition_orders(snap, 4, proximity=False) == [["order-0", "order-1"], ["order-2", "order-3"]]
+    result = solve_initial(snap, config(), 4, 1024, 30, lambda: None, fake_samples)
+    assert len(result["routes"]) == 1
+    assert validate(snap, result["routes"], 0) == ([], 0)
+    assert result["metrics"]["continued_partitions"] == 1
+    # One crossing of the town instead of two depot round trips.
+    assert result["routes"][0]["distance_m"] == 4600
+
+
+def test_full_vehicle_starts_a_new_tour():
+    snap = around_depot([(10, 1), (-10, 1), (10, -1), (-10, -1)])
+    for order in snap["orders"]:
+        order.update(weight_g=1000, volume_cm3=1000)
+    snap["vehicles"][0].update(capacity_weight_g=2000, capacity_volume_cm3=2000)
+    result = solve_initial(snap, config(), 4, 1024, 30, lambda: None, fake_samples)
+    assert len(result["routes"]) == 2 and result["metrics"]["continued_partitions"] == 0
+    assert validate(snap, result["routes"], 0) == ([], 0)
+
+
+def test_deadline_order_is_the_fallback_when_neighbour_groups_miss_a_window():
+    snap = around_depot([(10, 1), (-10, 1), (10, -1), (-10, -1)])
+    # Both sides have one early customer each, which only deadline grouping serves first.
+    for order, end in zip(snap["orders"], ["09:20", "09:20", "18:00", "18:00"]):
+        order.update(window_start="2026-12-01T09:00:00+03:00", window_end=f"2026-12-01T{end}:00+03:00")
+    snap["distribution_start"] = "2026-12-01T09:00:00+03:00"
+    snap["vehicles"].append({**snap["vehicles"][0], "id": "w"})
+    result = solve_initial(snap, config(), 4, 2048, 30, lambda: None, fake_samples)
+    assert result["routes"], result["error_code"]
+    assert validate(snap, result["routes"], 0) == ([], 0)
+
+
+def test_group_that_only_fits_the_busy_vehicle_is_given_to_it():
+    snap = around_depot([(10, 1), (-10, 1), (10, -1), (-10, -1)])
+    for order, size in zip(snap["orders"], [3000, 3000, 2000, 2000]):
+        order.update(weight_g=size, volume_cm3=size)
+    big = snap["vehicles"][0]
+    big.update(capacity_weight_g=6000, capacity_volume_cm3=6000)
+    snap["vehicles"].append({**big, "id": "w", "capacity_weight_g": 3500, "capacity_volume_cm3": 3500})
+    result = solve_initial(snap, config(), 4, 2048, 30, lambda: None, fake_samples)
+    assert result["routes"], result["error_code"]
+    assert validate(snap, result["routes"], 0) == ([], 0)
+
+
+def test_hybrid_qpu_budget_keeps_full_optimisation_and_spends_shots_on_sampling_only():
+    from app.optimization.initial_planning import _allocation
+
+    base = {"p": 1, "maxiter": 30, "shots": 1024, "final_shots": 4096, "restarts": 1}
+    hybrid, _ = _allocation({**base, "backend": "qpu", "optimize_on": "simulator"}, 45056, 25)
+    device, _ = _allocation({**base, "backend": "qpu"}, 45056, 25)
+    assert hybrid["maxiter"] == 30 and hybrid["final_shots"] == 1802
+    assert device["maxiter"] < 30  # every optimiser step on the device would starve the budget

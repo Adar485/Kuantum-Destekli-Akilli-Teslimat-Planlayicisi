@@ -33,31 +33,59 @@ def coordinate_list(snapshot):
     return [snapshot["depot"]["location"]] + [o["location"] for o in snapshot["orders"]]
 
 
+# The public OSRM server rejects /table requests with more than 100 coordinates ("TooBig").
+OSRM_TABLE_LIMIT = 100
+
+
+def _osrm_table(client, base_url, points):
+    url = base_url + "/table/v1/driving/" + ";".join(str(p["lng"]) + "," + str(p["lat"]) for p in points)
+    response = client.get(url, params={"annotations": "distance,duration"})
+    response.raise_for_status()
+    body = response.json()
+    d = np.asarray(body["distances"], dtype=float)
+    t = np.asarray(body["durations"], dtype=float)
+    size = len(points)
+    if (
+        body.get("code") != "Ok"
+        or d.shape != (size, size)
+        or t.shape != (size, size)
+        or not np.isfinite(d).all()
+        or not np.isfinite(t).all()
+    ):
+        raise ValueError("Invalid OSRM matrix")
+    return d, t
+
+
+def osrm_matrix(base_url, coordinates, limit=OSRM_TABLE_LIMIT):
+    """Full road matrix; larger inputs are assembled from sub-matrices of at most `limit` points.
+
+    Coordinates are split into blocks of limit // 2. Every pair of blocks is requested once and its
+    sub-matrix covers both blocks' diagonal parts and the two off-diagonal parts, so each cell comes
+    from a real road query (never from a straight-line estimate).
+    """
+    n = len(coordinates)
+    with httpx.Client(timeout=httpx.Timeout(15, connect=5), follow_redirects=False) as client:
+        if n <= limit:
+            return _osrm_table(client, base_url, coordinates)
+        half = max(1, limit // 2)
+        blocks = [list(range(start, min(start + half, n))) for start in range(0, n, half)]
+        d = np.zeros((n, n))
+        t = np.zeros((n, n))
+        for a in range(len(blocks)):
+            for b in range(a + 1, len(blocks)):
+                index = blocks[a] + blocks[b]
+                sub_d, sub_t = _osrm_table(client, base_url, [coordinates[i] for i in index])
+                d[np.ix_(index, index)] = sub_d
+                t[np.ix_(index, index)] = sub_t
+        return d, t
+
+
 def fetch_matrix(snapshot, fallback=None):
     coordinates = coordinate_list(snapshot)
     settings = snapshot["settings"]
-    size = len(coordinates)
     if settings.get("osrm_enabled", True):
-        url = (
-            settings["osrm_base_url"].rstrip("/")
-            + "/table/v1/driving/"
-            + ";".join(str(p["lng"]) + "," + str(p["lat"]) for p in coordinates)
-        )
         try:
-            with httpx.Client(timeout=httpx.Timeout(15, connect=5), follow_redirects=False) as client:
-                response = client.get(url, params={"annotations": "distance,duration"})
-                response.raise_for_status()
-                body = response.json()
-            d = np.asarray(body["distances"], dtype=float)
-            t = np.asarray(body["durations"], dtype=float)
-            if (
-                body.get("code") != "Ok"
-                or d.shape != (size, size)
-                or t.shape != (size, size)
-                or not np.isfinite(d).all()
-                or not np.isfinite(t).all()
-            ):
-                raise ValueError("Invalid OSRM matrix")
+            d, t = osrm_matrix(settings["osrm_base_url"].rstrip("/"), coordinates)
             return {
                 "provider": "OSRM",
                 "distances_m": np.rint(d).astype(int).tolist(),

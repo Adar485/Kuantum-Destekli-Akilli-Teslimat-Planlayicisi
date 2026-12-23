@@ -231,3 +231,120 @@ def test_ibm_job_id_failure_cancels_submitted_job(monkeypatch):
 def test_raw_provider_counts_cannot_hide_invalid_types_or_duplicate_register_keys(raw):
     with pytest.raises(ValueError, match="QUANTUM_COUNTS_INVALID"):
         qaoa.checked_counts(qaoa.logical_counts(raw), 2, 128)
+
+
+def test_hybrid_qpu_optimises_locally_and_submits_only_the_final_sampling():
+    calls = []
+
+    def provider(circuit, shots, seconds):
+        calls.append(shots)
+        return {"0101": shots}
+
+    result = qaoa.solve_qaoa(
+        build_qubo(pool()),
+        {"backend": "qpu", "optimize_on": "simulator", "seed": 11, "p": 1, "shots": 128, "final_shots": 256, "maxiter": 8},
+        1152,
+        60,
+        qpu=provider,
+    )
+    assert calls == [256]  # one device job, never one per optimiser step
+    assert result["bits"] == [0, 1, 0, 1]
+    assert result["quantum"]["backend"] == "qpu" and result["metrics"]["optimizer_backend"] == "statevector"
+    assert result["quantum"]["shots_per_eval"] == 0 and result["metrics"]["total_shots"] == 256
+    # The ideal simulator probability of the same parameters is kept next to the measured one.
+    assert 0 <= result["metrics"]["ideal_prob_optimal"] <= 1
+    # Every quantum key is written to quantum_executions as a column (worker.record_quantum_execution).
+    from app.database.models import QuantumExecution
+
+    assert set(result["quantum"]) <= set(QuantumExecution.__table__.columns.keys())
+    # Measured optimum probability comes from the device counts, not from the simulator.
+    assert result["quantum"]["prob_optimal"] in (0.0, 1.0)
+
+
+def test_default_qpu_mode_still_runs_every_optimiser_step_on_the_device():
+    calls = []
+
+    def provider(circuit, shots, seconds):
+        calls.append(shots)
+        return {"0101": shots}
+
+    result = qaoa.solve_qaoa(
+        build_qubo(pool()),
+        {"backend": "qpu", "seed": 11, "p": 1, "shots": 128, "final_shots": 128, "maxiter": 8},
+        1152,
+        20,
+        qpu=provider,
+    )
+    assert len(calls) > 1 and result["metrics"]["optimizer_backend"] == "qpu"
+
+
+def test_ibm_error_suppression_usage_and_time_limit(monkeypatch):
+    settings, submitted, _, job = fake_ibm(monkeypatch)
+    settings.ibm_quantum_max_seconds = 5
+    job.usage = lambda: 3.0
+    options = SimpleNamespace(
+        dynamical_decoupling=SimpleNamespace(), twirling=SimpleNamespace()
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "qiskit_ibm_runtime",
+        SimpleNamespace(
+            QiskitRuntimeService=lambda **kw: SimpleNamespace(
+                backend=lambda name: SimpleNamespace(
+                    num_qubits=2,
+                    status=lambda: SimpleNamespace(operational=True, status_msg="active"),
+                    configuration=lambda: SimpleNamespace(max_shots=256),
+                )
+            ),
+            SamplerV2=lambda **kw: SimpleNamespace(run=lambda circuits, shots: job, options=options),
+        ),
+    )
+    runner = ibm.IBMRunner(settings, lambda: None, 11)
+    assert options.dynamical_decoupling.enable and options.twirling.enable_gates
+    assert runner.error_suppression and runner.device_name == "mock-backend"
+    circuit = QuantumCircuit(2)
+    circuit.measure_all()
+    runner(circuit, 128, 10)
+    runner(circuit, 128, 10)
+    assert runner.quantum_seconds == 6.0 and runner.job_quantum_seconds == [3.0, 3.0]
+    with pytest.raises(ValueError, match="QPU_TIME_LIMIT"):
+        runner(circuit, 128, 10)
+
+
+def test_ibm_status_poll_survives_transient_network_errors(monkeypatch):
+    import time as real_time
+
+    settings, submitted, cancelled, job = fake_ibm(monkeypatch)
+    monkeypatch.setattr(ibm, "time", SimpleNamespace(monotonic=real_time.monotonic, sleep=lambda _: None))
+    failures = iter([ConnectionError("reset"), ConnectionError("reset")])
+
+    def flaky():
+        error = next(failures, None)
+        if error:
+            raise error
+        return True
+
+    job.in_final_state = flaky
+    runner = ibm.IBMRunner(settings, lambda: None)
+    circuit = QuantumCircuit(2)
+    circuit.measure_all()
+    assert runner(circuit, 128, 60) == {"01": 128}
+    assert len(submitted) == 1 and not cancelled
+
+
+def test_ibm_persistent_poll_failure_gives_coded_error_and_cancels(monkeypatch):
+    import time as real_time
+
+    settings, submitted, cancelled, job = fake_ibm(monkeypatch)
+    monkeypatch.setattr(ibm, "time", SimpleNamespace(monotonic=real_time.monotonic, sleep=lambda _: None))
+
+    def broken():
+        raise ConnectionError("network down")
+
+    job.in_final_state = broken
+    runner = ibm.IBMRunner(settings, lambda: None)
+    circuit = QuantumCircuit(2)
+    circuit.measure_all()
+    with pytest.raises(ValueError, match="QPU_EXECUTION_FAILED"):
+        runner(circuit, 128, 60)
+    assert cancelled

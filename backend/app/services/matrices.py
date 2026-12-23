@@ -10,10 +10,25 @@ def matrix_for(database, org_id, snapshot):
     coordinates = coordinate_list(snapshot)
     n = len(coordinates)
     key = canonical_hash({"coordinates": coordinates, "settings": snapshot["settings"]})
+    osrm_enabled = snapshot["settings"].get("osrm_enabled", True)
     with database.transaction() as db:
+        # A straight-line fallback is only a stand-in for an unavailable road service. While OSRM is
+        # enabled it must never be reused, otherwise one outage would pin the estimate for these points.
         cached = db.scalar(
-            select(TravelMatrix).where(TravelMatrix.org_id == org_id, TravelMatrix.locations_hash == key)
+            select(TravelMatrix).where(
+                TravelMatrix.org_id == org_id,
+                TravelMatrix.locations_hash == key,
+                TravelMatrix.provider == "OSRM",
+            )
         )
+        if cached is None and not osrm_enabled:
+            cached = db.scalar(
+                select(TravelMatrix).where(
+                    TravelMatrix.org_id == org_id,
+                    TravelMatrix.locations_hash == key,
+                    TravelMatrix.provider == "FALLBACK_POSTGIS",
+                )
+            )
         if cached:
             return {
                 "provider": cached.provider,
@@ -46,7 +61,11 @@ def matrix_for(database, org_id, snapshot):
         # Serialize cache insertion for simultaneous runs in the same organization.
         db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {"key": org_id + key})
         if not db.scalar(
-            select(TravelMatrix.id).where(TravelMatrix.org_id == org_id, TravelMatrix.locations_hash == key)
+            select(TravelMatrix.id).where(
+                TravelMatrix.org_id == org_id,
+                TravelMatrix.locations_hash == key,
+                TravelMatrix.provider == result["provider"],
+            )
         ):
             db.add(
                 TravelMatrix(

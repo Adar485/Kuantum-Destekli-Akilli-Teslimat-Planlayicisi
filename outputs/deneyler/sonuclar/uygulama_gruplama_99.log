@@ -1,0 +1,33 @@
+anlık görüntü: 99 sipariş, 5 araç, matris OSRM
+eski_aci {'grup_sayisi': 25, 'grup_ici_km': np.float64(104.7), 'ardisik_gruplar_arasi_km': np.float64(34.3)}
+yeni_tur {'grup_sayisi': 25, 'grup_ici_km': np.float64(76.1), 'ardisik_gruplar_arasi_km': np.float64(10.2)}
+QAOA ayarları: {'p': 2, 'seed': 11, 'shots': 1024, 'backend': 'statevector', 'maxiter': 30, 'restarts': 1, 'warm_start': False, 'final_shots': 4096}
+  grup tamam 1 / 1 25 sn
+  grup tamam 2 / 2 46 sn
+  grup tamam 3 / 3 68 sn
+  grup tamam 4 / 4 89 sn
+  grup tamam 5 / 5 107 sn
+  grup tamam 6 / 6 124 sn
+  grup tamam 7 / 7 136 sn
+  grup tamam 8 / 8 145 sn
+  grup tamam 9 / 9 155 sn
+  grup tamam 10 / 10 165 sn
+  grup tamam 11 / 11 182 sn
+  grup tamam 12 / 12 202 sn
+  grup tamam 13 / 13 221 sn
+  grup tamam 14 / 14 240 sn
+  grup tamam 15 / 15 262 sn
+  grup tamam 16 / 16 294 sn
+  grup tamam 17 / 17 320 sn
+  grup tamam 18 / 18 338 sn
+  grup tamam 19 / 19 356 sn
+  grup tamam 20 / 20 376 sn
+  grup tamam 21 / 21 397 sn
+  grup tamam 22 / 22 423 sn
+  grup tamam 23 / 23 449 sn
+  grup tamam 24 / 24 478 sn
+  grup tamam 25 / 25 478 sn
+{"grup_istatistigi": {"eski_aci": {"grup_sayisi": 25, "grup_ici_km": 104.7, "ardisik_gruplar_arasi_km": 34.3}, "yeni_tur": {"grup_sayisi": 25, "grup_ici_km": 76.1, "ardisik_gruplar_arasi_km": 10.2}}, "hata": null, "sure_sn": 478.3, "toplam_km": 123.41, "arac_sayisi": 3, "tur_sayisi": 3, "politika": "proximity_tour_groups_continued_in_one_tour", "devam_eden_grup": 22, "dalga": 3, "dogrulama": []}
+{'arac': '23 TSL 102', 'dalga': 1, 'km': 51.51, 'siparis': 40, 'bitis': '2026-12-21T07:54:25+00:00'}
+{'arac': '23 TSL 104', 'dalga': 1, 'km': 21.03, 'siparis': 24, 'bitis': '2026-12-21T05:47:03+00:00'}
+{'arac': '23 TSL 101', 'dalga': 1, 'km': 50.87, 'siparis': 35, 'bitis': '2026-12-21T07:33:50+00:00'}

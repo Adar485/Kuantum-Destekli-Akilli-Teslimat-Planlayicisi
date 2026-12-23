@@ -62,8 +62,29 @@ class InitialQubo(Qubo):
         order_ids=None,
         previous_assignments=None,
         vehicle_ids=None,
+        extend=None,
+        exit_order_ids=None,
     ):
-        orders, vehicles, count, capacities = layout(snapshot, order_ids, vehicle_ids)
+        """``extend`` continues that vehicle's last tour from its last stop instead of the depot;
+        ``exit_order_ids`` are the orders visited next, so the group ends near them, not at the depot."""
+        sizing = snapshot
+        if extend:
+            vehicle_ids = [extend]
+            loaded = (previous_assignments or {})[extend][-1]
+            used = [o for o in snapshot["orders"] if o["id"] in loaded]
+            sizing = {
+                **snapshot,
+                "vehicles": [
+                    {
+                        **v,
+                        "capacity_weight_g": v["capacity_weight_g"] - sum(o["weight_g"] for o in used),
+                        "capacity_volume_cm3": v["capacity_volume_cm3"] - sum(o["volume_cm3"] for o in used),
+                    }
+                    for v in snapshot["vehicles"]
+                    if v["id"] == extend
+                ],
+            }
+        orders, vehicles, count, capacities = layout(sizing, order_ids, vehicle_ids)
         if count > min(max_qubits, 16):
             raise ValueError("QUBIT_BUDGET_EXCEEDED")
         names = [
@@ -85,20 +106,32 @@ class InitialQubo(Qubo):
             for v in vehicles
         }
         self.capacities = capacities
+        self.extend = extend
         self.size = len(orders)
         self._feasible_cache = {}
         super().__init__(names, [0.0] * len(names), {}, 0.0, {}, 0.0, [])
         distances = snapshot["matrix"]["distances_m"]
         indices = {o["id"]: i + 1 for i, o in enumerate(snapshot["orders"])}
+        origin, departure = 0, None
+        if extend:
+            tail = [r for r in previous_routes if r["vehicle_id"] == extend][-1]["stops"][-2]
+            origin, departure = indices[tail["order_id"]], dt(tail["departure_at"])
+        exits = [indices[i] for i in exit_order_ids or []] or [0]
+
+        def onward(a):
+            return min(distances[a][b] for b in exits)
+
         for v, vehicle in enumerate(vehicles):
             rate = float(vehicle.get("cost_per_km", 1)) / 1000
             for p in range(self.size):
                 for i, order in enumerate(orders):
                     a = indices[order["id"]]
                     x = self.index(v, p, i)
-                    self.linear[x] += distances[a][0] * rate
+                    self.linear[x] += onward(a) * rate
                     if p == 0:
-                        self.linear[x] += distances[0][a] * rate + (
+                        # A continued tour replaces the old return leg with the leg to this order.
+                        lead = distances[origin][a] - (distances[origin][0] if extend else 0)
+                        self.linear[x] += lead * rate + (
                             0
                             if self.previous_assignments.get(vehicle["id"])
                             else float(vehicle.get("fixed_cost", 0))
@@ -109,7 +142,7 @@ class InitialQubo(Qubo):
                             self.add(
                                 x,
                                 self.index(v, p + 1, j),
-                                (distances[a][b] - distances[a][0]) * rate,
+                                (distances[a][b] - onward(a)) * rate,
                             )
         self.cost_linear = self.linear.copy()
         self.cost_quadratic = self.quadratic.copy()
@@ -156,12 +189,16 @@ class InitialQubo(Qubo):
                     dt(order["ready_at"]) if order.get("ready_at") else self.available_at[vehicle["id"]],
                 )
                 earliest = max(dt(order["window_start"]), start + timedelta(seconds=loading))
+                if extend:
+                    reach = departure + timedelta(seconds=durations[origin][indices[order["id"]]])
+                    earliest = max(dt(order["window_start"]), reach)
                 latest = dt(order["window_end"])
                 for p in range(self.size):
                     if earliest > latest:
                         self.linear[self.index(v, p, i)] += self.penalty
                     elif (
-                        p == 0
+                        not extend
+                        and p == 0
                         and start + timedelta(seconds=loading + durations[0][indices[order["id"]]]) > latest
                     ):
                         self.linear[self.index(v, p, i)] += self.penalty
@@ -206,7 +243,9 @@ class InitialQubo(Qubo):
                 for i in range(self.size)
                 if bits[self.index(v, p, i)]
             ]
-            if ids:
+            if ids and self.extend:
+                result[vehicle["id"]][-1] = result[vehicle["id"]][-1] + ids
+            elif ids:
                 result.setdefault(vehicle["id"], []).append(ids)
         return result
 
@@ -288,6 +327,7 @@ class InitialQubo(Qubo):
             "vehicle_ids": [v["id"] for v in self.vehicles],
             "positions_per_vehicle": self.size,
             "waves_per_vehicle": 1,
+            "continues_previous_wave": bool(self.extend),
             "time_constraints": "necessary_quadratic_bounds_and_physical_postselection",
             "previous_wave_count": sum(len(waves) for waves in self.previous_assignments.values()),
             "capacity_constraints": "quadratic_integer_slack",

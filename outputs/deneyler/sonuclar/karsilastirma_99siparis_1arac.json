@@ -1,0 +1,735 @@
+{
+ "aciklama": "99 sipariş, 1 araç (23 TSL 101 Mercedes Sprinter, 1000 kg / 10 m³, en fazla depoda yeniden yükleme), dağıtım başlangıcı 06:00, OSRM yol matrisi, plan tarihi 2026-12-21. QAOA: p=2, seed 11, 16 kübit, toplam 45056 atış, yakınlık turu gruplaması.",
+ "yontemler": {
+  "klasik_pyvrp": {
+   "calistirma_id": "c05b9f20-8d19-41de-8270-b182124705f0",
+   "plan_surumu": 29,
+   "mesafe_km": 120.33,
+   "arac_suresi_saat": 11.97,
+   "gun_sonu": "17:57",
+   "sefer_sayisi": 2,
+   "seferler": [
+    {
+     "sefer": 1,
+     "baslangic": "06:00",
+     "bitis": "11:50",
+     "km": 54.58,
+     "kg": 933.1,
+     "m3": 6.43,
+     "siparis": 49
+    },
+    {
+     "sefer": 2,
+     "baslangic": "11:50",
+     "bitis": "17:57",
+     "km": 65.75,
+     "kg": 833.5,
+     "m3": 5.54,
+     "siparis": 50
+    }
+   ],
+   "hesaplama_suresi_sn": 10.1,
+   "veri_parmak_izi": "bd763b6bccb5",
+   "klasige_gore_fark_yuzde": 0.0,
+   "en_iyi_klasige_gore_fark_yuzde": 13.7
+  },
+  "qaoa_ideal_simulator": {
+   "calistirma_id": "2809f0d5-6f88-458d-bd63-9c379da120cd",
+   "plan_surumu": 30,
+   "mesafe_km": 114.63,
+   "arac_suresi_saat": 11.93,
+   "gun_sonu": "17:55",
+   "sefer_sayisi": 2,
+   "seferler": [
+    {
+     "sefer": 1,
+     "baslangic": "06:00",
+     "bitis": "12:06",
+     "km": 57.84,
+     "kg": 965.3,
+     "m3": 6.92,
+     "siparis": 52
+    },
+    {
+     "sefer": 2,
+     "baslangic": "12:06",
+     "bitis": "17:55",
+     "km": 56.79,
+     "kg": 801.3,
+     "m3": 5.05,
+     "siparis": 47
+    }
+   ],
+   "hesaplama_suresi_sn": 727.0,
+   "veri_parmak_izi": "bd763b6bccb5",
+   "grup_denemesi": 25,
+   "basarili_grup": 25,
+   "uygulanabilir_ornek_bulunamayan_grup": 0,
+   "devam_eden_grup": 23,
+   "toplam_atis": 45056,
+   "degerlendirme": 750,
+   "uygulanabilir_oran": {
+    "ortalama": 0.02839,
+    "medyan": 0.0244,
+    "min": 0.01831,
+    "maks": 0.13256
+   },
+   "qpu_saniyesi": null,
+   "ibm_is_kimlikleri": null,
+   "derlenmis_derinlik_ort": 130.7,
+   "iki_kubit_kapi_ort": 327.4,
+   "gruplar": [
+    {
+     "no": 1,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": false,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02109,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 2,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.01831,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 3,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02664,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 4,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.0222,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 5,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02053,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 6,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02164,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 7,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02553,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 8,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02608,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 9,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02386,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 10,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02331,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 11,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02608,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 12,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02331,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 13,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02497,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 14,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": false,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02664,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 15,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02553,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 16,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.0222,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 17,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02331,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 18,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.03052,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 19,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.02275,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 20,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1803,
+     "uygulanabilir_oran": 0.0244,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 21,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1803,
+     "uygulanabilir_oran": 0.02662,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 22,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1803,
+     "uygulanabilir_oran": 0.0244,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 23,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1803,
+     "uygulanabilir_oran": 0.02551,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 24,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1803,
+     "uygulanabilir_oran": 0.02163,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 25,
+     "siparis": 3,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 9,
+     "atis": 1803,
+     "uygulanabilir_oran": 0.13256,
+     "optimum_olasiligi": null
+    }
+   ],
+   "klasige_gore_fark_yuzde": -4.74,
+   "en_iyi_klasige_gore_fark_yuzde": 8.32
+  },
+  "qaoa_gercek_ibm_fez": {
+   "calistirma_id": "d572848c-533e-4ad8-89e4-4b179c4ecbcb",
+   "plan_surumu": 28,
+   "mesafe_km": 188.11,
+   "arac_suresi_saat": 13.69,
+   "gun_sonu": "19:41",
+   "sefer_sayisi": 4,
+   "seferler": [
+    {
+     "sefer": 1,
+     "baslangic": "06:00",
+     "bitis": "12:02",
+     "km": 90.14,
+     "kg": 834.3,
+     "m3": 6.02,
+     "siparis": 44
+    },
+    {
+     "sefer": 2,
+     "baslangic": "12:02",
+     "bitis": "16:57",
+     "km": 69.19,
+     "kg": 624.7,
+     "m3": 4.03,
+     "siparis": 36
+    },
+    {
+     "sefer": 3,
+     "baslangic": "16:57",
+     "bitis": "18:05",
+     "km": 11.6,
+     "kg": 84.9,
+     "m3": 0.55,
+     "siparis": 8
+    },
+    {
+     "sefer": 4,
+     "baslangic": "18:05",
+     "bitis": "19:41",
+     "km": 17.17,
+     "kg": 222.7,
+     "m3": 1.37,
+     "siparis": 11
+    }
+   ],
+   "hesaplama_suresi_sn": 1990.8,
+   "veri_parmak_izi": "bd763b6bccb5",
+   "grup_denemesi": 28,
+   "basarili_grup": 25,
+   "uygulanabilir_ornek_bulunamayan_grup": 3,
+   "devam_eden_grup": 21,
+   "toplam_atis": 45056,
+   "degerlendirme": 840,
+   "uygulanabilir_oran": {
+    "ortalama": 0.00256,
+    "medyan": 0.00111,
+    "min": 0.0,
+    "maks": 0.04479
+   },
+   "qpu_saniyesi": 66.0,
+   "ibm_is_kimlikleri": [
+    "dckrbjpkg2os73emr0m0",
+    "dckrc2hkg2os73emr15g",
+    "dckrcfe3bgfs73dqrpjg",
+    "dckrd3pkg2os73emr26g",
+    "dckrdfsf4m3s73cglrp0",
+    "dckrdrhkg2os73emr2u0",
+    "dckremhkg2os73emr3p0",
+    "dckrf3cf4m3s73cglta0",
+    "dckrflsf4m3s73cglts0",
+    "dckrg34f4m3s73cglu8g",
+    "dckrgiss3rfc73bco4m0",
+    "dckrh2hkg2os73emr6m0",
+    "dckrhisf4m3s73cgm05g",
+    "dckri763bgfs73dqrv90",
+    "dckrimm3bgfs73dqrvo0",
+    "dckrj6m3bgfs73dqs080",
+    "dckrjn9kg2os73emr980",
+    "dckrk6kf4m3s73cgm2l0",
+    "dckrks9kg2os73emraeg",
+    "dckrlccf4m3s73cgm3vg",
+    "dckrm3kf4m3s73cgm4ng",
+    "dckrmjcf4m3s73cgm580",
+    "dckrn59kg2os73emrcr0",
+    "dckrnl9kg2os73emrdbg",
+    "dckrp5m3bgfs73dqs680",
+    "dckrpkhkg2os73emrfag",
+    "dckrq463bgfs73dqs770",
+    "dckrql63bgfs73dqs7og"
+   ],
+   "derlenmis_derinlik_ort": 983.5,
+   "iki_kubit_kapi_ort": 828.7,
+   "gruplar": [
+    {
+     "no": 1,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": false,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00166,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 2,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00111,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 3,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00055,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 4,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00166,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 5,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00055,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 6,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00055,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 7,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00055,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 8,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00111,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 9,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00333,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 10,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00055,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 11,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.00055,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 12,
+     "siparis": 4,
+     "durum": "NO_FEASIBLE_SELECTION",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1802,
+     "uygulanabilir_oran": 0.0,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 13,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": false,
+     "kubit": 16,
+     "atis": 1673,
+     "uygulanabilir_oran": 0.0012,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 14,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1673,
+     "uygulanabilir_oran": 0.0006,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 15,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1673,
+     "uygulanabilir_oran": 0.00179,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 16,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1673,
+     "uygulanabilir_oran": 0.0012,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 17,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1674,
+     "uygulanabilir_oran": 0.0006,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 18,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1674,
+     "uygulanabilir_oran": 0.0006,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 19,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1674,
+     "uygulanabilir_oran": 0.00119,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 20,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1674,
+     "uygulanabilir_oran": 0.00119,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 21,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1674,
+     "uygulanabilir_oran": 0.00179,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 22,
+     "siparis": 4,
+     "durum": "NO_FEASIBLE_SELECTION",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1674,
+     "uygulanabilir_oran": 0.0,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 23,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": false,
+     "kubit": 16,
+     "atis": 1339,
+     "uygulanabilir_oran": 0.00149,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 24,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1339,
+     "uygulanabilir_oran": 0.00075,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 25,
+     "siparis": 4,
+     "durum": "NO_FEASIBLE_SELECTION",
+     "devam": true,
+     "kubit": 16,
+     "atis": 1339,
+     "uygulanabilir_oran": 0.0,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 26,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": false,
+     "kubit": 16,
+     "atis": 893,
+     "uygulanabilir_oran": 0.00112,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 27,
+     "siparis": 4,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 16,
+     "atis": 893,
+     "uygulanabilir_oran": 0.00112,
+     "optimum_olasiligi": null
+    },
+    {
+     "no": 28,
+     "siparis": 3,
+     "durum": "SELECTED",
+     "devam": true,
+     "kubit": 9,
+     "atis": 893,
+     "uygulanabilir_oran": 0.04479,
+     "optimum_olasiligi": null
+    }
+   ],
+   "klasige_gore_fark_yuzde": 56.33,
+   "en_iyi_klasige_gore_fark_yuzde": 77.75
+  }
+ },
+ "klasik_ek_deney": {
+  "aciklama": "Aynı anlık görüntü üzerinde PyVRP çevrimdışı; uygulama içi süre sınırı 5 sn. Tüm çözümler 2 sefer, karşılanmayan sipariş 0, doğrulama hatası 0.",
+  "mesafe_km_sure_saniye_seed": {
+   "5": {
+    "11": 120.33,
+    "12": 112.58,
+    "13": 115.32
+   },
+   "30": {
+    "11": 110.76,
+    "12": 112.58,
+    "13": 110.32
+   },
+   "120": {
+    "11": 105.83,
+    "12": 110.77,
+    "13": 110.32
+   }
+  },
+  "en_iyi_km": 105.83
+ }
+}

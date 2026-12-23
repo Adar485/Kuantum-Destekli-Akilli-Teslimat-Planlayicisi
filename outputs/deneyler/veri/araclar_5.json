@@ -1,0 +1,57 @@
+[
+ {
+  "plate": "23 TSL 101",
+  "name": "Mercedes Sprinter",
+  "driver": "Sürücü 1",
+  "capacityKg": 1000,
+  "capacityM3": 10.0,
+  "color": "#168b70",
+  "shiftStart": "08:00",
+  "shiftEnd": "18:00",
+  "available": true
+ },
+ {
+  "plate": "23 TSL 102",
+  "name": "Ford Transit",
+  "driver": "Sürücü 2",
+  "capacityKg": 800,
+  "capacityM3": 8.0,
+  "color": "#2563eb",
+  "shiftStart": "08:00",
+  "shiftEnd": "18:00",
+  "available": true
+ },
+ {
+  "plate": "23 TSL 103",
+  "name": "Fiat Doblo",
+  "driver": "Sürücü 3",
+  "capacityKg": 600,
+  "capacityM3": 4.0,
+  "color": "#d97706",
+  "shiftStart": "08:00",
+  "shiftEnd": "18:00",
+  "available": true
+ },
+ {
+  "plate": "23 TSL 104",
+  "name": "Renault Kangoo",
+  "driver": "Sürücü 4",
+  "capacityKg": 500,
+  "capacityM3": 3.5,
+  "color": "#9333ea",
+  "shiftStart": "08:00",
+  "shiftEnd": "18:00",
+  "available": true
+ },
+ {
+  "plate": "23 TSL 105",
+  "name": "Citroen Berlingo",
+  "driver": "Sürücü 5",
+  "capacityKg": 450,
+  "capacityM3": 3.3,
+  "color": "#dc2626",
+  "shiftStart": "08:00",
+  "shiftEnd": "18:00",
+  "available": true
+ }
+]

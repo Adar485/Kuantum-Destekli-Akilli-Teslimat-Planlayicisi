@@ -142,6 +142,8 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
     best_probabilities = None
     rng = np.random.default_rng(config["seed"])
     mode = config["backend"]
+    # Hybrid QPU run: parameters are optimised on the ideal local simulator, only sampling uses the QPU.
+    optimizer_mode = "statevector" if mode == "qpu" and config.get("optimize_on") == "simulator" else mode
     p = config["p"]
     eval_shots = config.get("shots", 1024)
     final_shots = config.get("final_shots", 4096)
@@ -167,8 +169,8 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         )
     )
     reference = config.get("reference_diagnostics")
-    reference = mode == "statevector" if reference is None else bool(reference)
-    bits, energies = all_energies(model) if mode == "statevector" or reference else (None, None)
+    reference = optimizer_mode == "statevector" if reference is None else bool(reference)
+    bits, energies = all_energies(model) if optimizer_mode == "statevector" or reference else (None, None)
 
     def guard():
         check()
@@ -208,9 +210,9 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         nonlocal last_evaluation_seconds, best_probabilities
         guard()
         evaluation_started = time.perf_counter()
-        if mode != "statevector" and used_shots + eval_shots + final_shots > max_total_shots:
+        if optimizer_mode != "statevector" and used_shots + eval_shots + final_shots > max_total_shots:
             raise BudgetReached()
-        if mode == "statevector":
+        if optimizer_mode == "statevector":
             begin = time.perf_counter()
             state = Statevector.from_instruction(circuit(model, params, config.get("warm_start", False)))
             build_ms += (time.perf_counter() - begin) * 1000
@@ -226,7 +228,7 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         if value < best_value:
             best_value = value
             best_params = np.asarray(params).copy()
-            if mode == "statevector":
+            if optimizer_mode == "statevector":
                 best_probabilities = probabilities
         last_evaluation_seconds = time.perf_counter() - evaluation_started
         return value
@@ -278,10 +280,13 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         if optimum is not None
         else None
     )
-    if mode == "statevector" and optimum is not None:
-        prob_optimal = float(
+    ideal_prob_optimal = None
+    if optimizer_mode == "statevector" and optimum is not None:
+        ideal_prob_optimal = float(
             sum(best_probabilities[i] for i, value in valid_states if abs(value - optimum) < 1e-7)
         )
+        if mode == "statevector":
+            prob_optimal = ideal_prob_optimal
     compiled = circuit(model, best_params, config.get("warm_start", False))
     if mode != "qpu":
         compiled = transpile(compiled, basis_gates=["rz", "sx", "x", "cx"], seed_transpiler=config["seed"])
@@ -294,11 +299,12 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         "objective": model.objective(best) if best is not None else None,
         "counts": counts,
         "quantum": {
+            # Keys here must match quantum_executions columns (stored as-is).
             "backend": mode,
             "n_qubits": model.n,
             "p": p,
             "warm_start": config.get("warm_start", False),
-            "shots_per_eval": 0 if mode == "statevector" else eval_shots,
+            "shots_per_eval": 0 if optimizer_mode == "statevector" else eval_shots,
             "final_shots": final_shots,
             "optimizer": "COBYLA",
             "n_evaluations": n_evaluations,
@@ -323,6 +329,8 @@ def solve_qaoa(model, config, max_total_shots, seconds, check=lambda: None, qpu=
         },
         "metrics": {
             "total_shots": used_shots,
+            "optimizer_backend": optimizer_mode,
+            "ideal_prob_optimal": ideal_prob_optimal,
             "optimality_diagnostics_complete": diagnostics_complete,
             "optimality_diagnostics_requested": reference,
             "circuit_depth": compiled.depth(),
@@ -341,7 +349,9 @@ def solve_configured_qaoa(model, config, max_shots, seconds, check, settings):
     if config["backend"] == "qpu":
         from .ibm import IBMRunner
 
-        provider = IBMRunner(settings, check)
+        if getattr(settings, "ibm_quantum_optimizer", "device") == "simulator":
+            config = {**config, "optimize_on": "simulator"}
+        provider = IBMRunner(settings, check, config.get("seed"))
     remaining = seconds - (time.perf_counter() - configured_started)
     if remaining <= 0:
         raise ValueError("COMPUTE_BUDGET_EXCEEDED")
@@ -353,6 +363,9 @@ def solve_configured_qaoa(model, config, max_shots, seconds, check, settings):
             circuit_depth=provider.circuit_depth,
             two_qubit_gate_count=provider.two_qubit_gate_count,
             allocated_qubits=provider.allocated_qubits,
+            qpu_device=getattr(provider, "device_name", None),
+            qpu_quantum_seconds=getattr(provider, "quantum_seconds", None),
+            qpu_error_suppression=getattr(provider, "error_suppression", None),
         )
         result["quantum"]["timing"]["transpile_ms"] += provider.transpile_ms
     return result

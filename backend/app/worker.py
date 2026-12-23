@@ -158,6 +158,8 @@ class Worker:
                 kind = run.kind
                 budget = run.change_budget or 0
                 quantum = copy.deepcopy(run.quantum_config)
+                if quantum and quantum.get("backend") == "qpu" and get_settings().ibm_quantum_optimizer == "simulator":
+                    quantum["optimize_on"] = "simulator"
                 experiment_id = run.experiment_id
                 dataset_id = run.dataset_id
             seconds = config.get("seconds", 60)

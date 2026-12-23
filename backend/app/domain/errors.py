@@ -23,6 +23,7 @@ def optimization_error_message(code):
         "QPU_BACKEND_CAPACITY": "Seçilen kuantum cihazının kübit kapasitesi bu devre için yetersiz.",
         "QPU_SHOT_LIMIT": "İstenen ölçüm sayısı kuantum cihazının izin verdiği sınırı aşıyor.",
         "QPU_QUEUE_TIMEOUT": "Kuantum cihazı kuyruğu veya yürütmesi için ayrılan süre doldu. Süre bütçesini artırın ya da simülatör seçin.",
+        "QPU_TIME_LIMIT": "Bu çalıştırma için ayarlanan gerçek cihaz süresi sınırına ulaşıldı. Sınırı artırın veya simülatör seçin.",
         "QPU_NOT_CONFIGURED": "Gerçek kuantum cihazı için IBM erişim ayarları eksik. Simülatör kullanabilir veya sunucu ayarlarını tamamlayabilirsiniz.",
         "COMPUTE_BUDGET_EXCEEDED": "Planlama için ayrılan süre doldu. Hesaplama ayarlarından süre bütçesini artırarak yeniden deneyin; mevcut yayımlanmış planınız korunuyor.",
         "SHOT_BUDGET_EXCEEDED": "Toplam kuantum atış sınırı aşıldı. Atış bütçesini artırın veya kuantum değerlendirme sayısını azaltın.",

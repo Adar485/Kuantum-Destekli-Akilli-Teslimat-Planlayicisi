@@ -1,0 +1,120 @@
+{
+ "zaman": "2026-12-21T16:37:57",
+ "not": "Eski araçlar yumuşak silinir: geri almak için vehicles.deleted_at=NULL, is_active=true; reddedilen taslak planlar için plan_versions.status='DRAFT'.",
+ "eski_araclar": [
+  {
+   "id": "66f011d9-73e3-4bb0-ae11-81079fa7430f",
+   "code": "23 CD 789",
+   "name": "Audi",
+   "driver_name": "kemal",
+   "driver_user_id": null,
+   "capacity_weight_g": 750000,
+   "capacity_volume_cm3": 15000000,
+   "is_active": true,
+   "color": "#c99b45"
+  },
+  {
+   "id": "ffccad33-fff7-47ac-ba3c-f3a5049d6e84",
+   "code": "23 ADR 89",
+   "name": "FORD",
+   "driver_name": "ALİ",
+   "driver_user_id": null,
+   "capacity_weight_g": 750000,
+   "capacity_volume_cm3": 5200000,
+   "is_active": true,
+   "color": "#168b70"
+  }
+ ],
+ "reddedilecek_taslak_planlar": [
+  {
+   "id": "35168250-56c4-4347-a49f-c38b295c9f48",
+   "status": "DRAFT",
+   "plan_date": "2026-12-20",
+   "arac": "23 ADR 89"
+  },
+  {
+   "id": "35168250-56c4-4347-a49f-c38b295c9f48",
+   "status": "DRAFT",
+   "plan_date": "2026-12-20",
+   "arac": "23 CD 789"
+  },
+  {
+   "id": "479ce14e-4de4-4e83-b034-9e68e491f66d",
+   "status": "DRAFT",
+   "plan_date": "2026-12-15",
+   "arac": "23 ADR 89"
+  },
+  {
+   "id": "4887fdb6-3998-49dd-87d1-a5c9b4ed5e53",
+   "status": "DRAFT",
+   "plan_date": "2026-12-20",
+   "arac": "23 CD 789"
+  },
+  {
+   "id": "7e899cc9-f7c2-4dae-8c2d-f353f0160b6d",
+   "status": "DRAFT",
+   "plan_date": "2026-12-20",
+   "arac": "23 CD 789"
+  },
+  {
+   "id": "983f9f04-7b22-48de-88cd-78c2e0424b46",
+   "status": "DRAFT",
+   "plan_date": "2026-12-12",
+   "arac": "23 CD 789"
+  },
+  {
+   "id": "990b76aa-be55-41e4-900c-640b67f65b58",
+   "status": "DRAFT",
+   "plan_date": "2026-12-20",
+   "arac": "23 CD 789"
+  },
+  {
+   "id": "9dece962-2112-4032-9434-6e3f7e989d75",
+   "status": "DRAFT",
+   "plan_date": "2026-12-15",
+   "arac": "23 ADR 89"
+  },
+  {
+   "id": "a30ac0b5-da71-4f28-8a8b-efe08c32d829",
+   "status": "DRAFT",
+   "plan_date": "2026-12-20",
+   "arac": "23 CD 789"
+  },
+  {
+   "id": "a741e245-2cad-4239-855d-e7e080c459a4",
+   "status": "DRAFT",
+   "plan_date": "2026-12-20",
+   "arac": "23 CD 789"
+  },
+  {
+   "id": "af74b98d-33ce-4d08-a709-0fd6b92c710b",
+   "status": "DRAFT",
+   "plan_date": "2026-12-20",
+   "arac": "23 CD 789"
+  },
+  {
+   "id": "c4d9e95e-8762-496f-9e86-132d011b6ce3",
+   "status": "DRAFT",
+   "plan_date": "2026-12-15",
+   "arac": "23 ADR 89"
+  },
+  {
+   "id": "c7a7554e-09f7-4772-b89d-0e668484f821",
+   "status": "DRAFT",
+   "plan_date": "2026-12-20",
+   "arac": "23 CD 789"
+  },
+  {
+   "id": "c977adbc-59cb-458c-b915-e072757224d8",
+   "status": "DRAFT",
+   "plan_date": "2026-12-12",
+   "arac": "23 CD 789"
+  },
+  {
+   "id": "e5c7508d-9bae-428e-b801-34cf2549bb21",
+   "status": "DRAFT",
+   "plan_date": "2026-12-20",
+   "arac": "23 CD 789"
+  }
+ ]
+}
