@@ -187,7 +187,9 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className="user-avatar">{initials(currentUser.name)}</span>
               <span>
                 <strong>{currentUser.name}</strong>
-                <small>{ROLE_LABELS[currentUser.role]}</small>
+                <small>
+                  {currentUser.guest ? 'Salt okunur misafir' : ROLE_LABELS[currentUser.role]}
+                </small>
               </span>
               <Link href="/profil" aria-label="Profilimi aç">
                 <Settings2 size={16} />

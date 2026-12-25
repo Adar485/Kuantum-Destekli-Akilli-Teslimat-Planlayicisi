@@ -17,6 +17,7 @@ class Principal:
     user: User
     membership: Membership
     session: AuthSession
+    guest: bool = False
 
     @property
     def org_id(self):
@@ -65,7 +66,12 @@ def get_principal(request: Request, db: Session = Depends(get_db)) -> Principal:
             session.csrf_hash, digest(request.cookies.get("qsdp_csrf", ""))
         ):
             raise DomainError(403, "CSRF_FAILED", "Oturum doğrulaması başarısız. Yeniden giriş yapın.")
-        return Principal(user, member, session)
+        guest = payload.get("guest") is True
+        if guest and request.method not in {"GET", "HEAD", "OPTIONS"} and not request.url.path.endswith("/auth/logout"):
+            raise DomainError(
+                403, "GUEST_READ_ONLY", "Misafir olarak yalnızca görüntüleme yapabilirsiniz. Değişiklik için giriş yapın."
+            )
+        return Principal(user, member, session, guest)
     except (jwt.PyJWTError, ValueError, KeyError, TypeError):
         raise DomainError(401, "UNAUTHENTICATED", "Giriş yapmanız gerekiyor.") from None
 
@@ -86,6 +92,11 @@ def get_read_identity(request: Request) -> ReadIdentity:
     with request.app.state.database.session_factory() as db:
         p = get_principal(request, db)
         return ReadIdentity(user_id=p.user.id, org_id=p.org_id, session_id=p.session.id, role=p.role)
+
+
+def not_guest(principal: Principal):
+    if principal.guest:
+        raise DomainError(403, "GUEST_FORBIDDEN", "Misafir oturumunda bu bilgiler gösterilmez.")
 
 
 def authorize(principal: Principal, *roles: Role):

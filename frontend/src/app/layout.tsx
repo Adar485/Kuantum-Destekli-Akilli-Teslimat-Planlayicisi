@@ -4,6 +4,7 @@ import localFont from 'next/font/local';
 import './globals.css';
 import './access.css';
 import './theme.css';
+import './auth.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 const dmSans = localFont({
   src: '../../public/fonts/dm-sans-variable.ttf',

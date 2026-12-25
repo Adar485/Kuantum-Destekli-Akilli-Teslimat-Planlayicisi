@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     allowed_osrm_urls: list[str] = ["https://router.project-osrm.org", "http://127.0.0.1:5000"]
     artifact_dir: str = "var/artifacts"
     local_qubit_limit: int = Field(default=16, ge=1, le=16)
+    # "Continue without signing in": read-only sessions on this existing account (None = disabled).
+    guest_user_email: str | None = None
+    guest_session_hours: int = Field(default=8, ge=1, le=72)
 
     @model_validator(mode="after")
     def validate_security(self):

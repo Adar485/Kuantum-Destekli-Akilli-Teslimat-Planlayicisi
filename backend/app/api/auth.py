@@ -27,9 +27,14 @@ from app.services.common import iso, audit
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+def front(db, p):
+    user = service.user_front(db, p.user, p.membership)
+    return service.guest_view(user) if p.guest else user
+
+
 def session_result(db, p, csrf_token):
     return {
-        "user": service.user_front(db, p.user, p.membership),
+        "user": front(db, p),
         "expiresAt": iso(p.session.expires_at),
         "csrfToken": csrf_token,
     }
@@ -68,9 +73,20 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     }
 
 
+@router.post("/guest", response_model=SessionOut, response_model_exclude_unset=True)
+def guest_login(request: Request, response: Response, db: Session = Depends(get_db)):
+    user, member, session, token = service.guest_login(db, request.app.state.settings, response)
+    return {
+        "user": service.guest_view(service.user_front(db, user, member)),
+        "expiresAt": iso(session.expires_at),
+        "csrfToken": token,
+    }
+
+
 @router.get("/me", response_model=UserOut, response_model_exclude_unset=True)
 def me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    return service.user_canonical(db, p.user, p.membership)
+    user = service.user_canonical(db, p.user, p.membership)
+    return {**user, "full_name": "Misafir", "email": None} if p.guest else user
 
 
 @router.get("/session", response_model=SessionOut, response_model_exclude_unset=True)

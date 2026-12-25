@@ -27,6 +27,7 @@ type AuthContext = {
   error: string | null;
   expiresAt: string | null;
   login: (email: string, password: string) => Promise<AppUser>;
+  guestLogin: () => Promise<AppUser>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   renewSession: () => Promise<void>;
@@ -119,6 +120,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return acceptSession(result);
   }
+  async function guestLogin() {
+    return acceptSession(await authRequest('/auth/guest', {}));
+  }
   async function logout() {
     await apiRequest('/auth/logout', { method: 'POST', body: '{}' });
     accept(null, null);
@@ -193,6 +197,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         error,
         expiresAt,
         login,
+        guestLogin,
         logout,
         refresh,
         renewSession,

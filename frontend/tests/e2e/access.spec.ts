@@ -5,11 +5,11 @@ test('public account screens have real forms and no prepared identities on deskt
 }) => {
   await mockApi(page);
   await page.goto('/siparisler');
-  await expect(page.getByRole('heading', { name: 'Hesabınıza giriş yapın' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Operasyon paneline giriş yapın' })).toBeVisible();
   await expect(page.getByRole('radio')).toHaveCount(0);
   await expect(page.getByText('Yerel demo')).toHaveCount(0);
   for (const [path, heading] of [
-    ['giris', 'Hesabınıza giriş yapın'],
+    ['giris', 'Operasyon paneline giriş yapın'],
     ['kaydol', 'Hesabınızı oluşturun'],
     ['sifremi-unuttum', 'Şifreni mi unuttun?'],
     ['sifre-sifirla?token=test-link', 'Yeni şifre belirleyin'],
@@ -58,7 +58,7 @@ test('invalid credentials remain on login with a useful error', async ({ page })
   await page.getByLabel('Şifre', { exact: true }).fill('Wrong-Password-2026');
   await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
   await expect(page.locator('main').getByRole('alert')).toContainText('E-posta veya şifre hatalı.');
-  await expect(page.getByRole('heading', { name: 'Hesabınıza giriş yapın' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Operasyon paneline giriş yapın' })).toBeVisible();
   await expect(page.getByText('Oturumunuzun süresi doldu.', { exact: true })).toHaveCount(0);
 });
 test('signup selects a requested role, checks confirmation and never grants an admin session', async ({
@@ -83,7 +83,7 @@ test('signup selects a requested role, checks confirmation and never grants an a
   await expect(page.getByRole('status')).toContainText('Kayıt talebiniz alındı');
   expect(server.calls.find((c) => c.path === '/auth/register')!.body.requested_role).toBe('admin');
   await page.goto('/kullanicilar');
-  await expect(page.getByRole('heading', { name: 'Hesabınıza giriş yapın' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Operasyon paneline giriş yapın' })).toBeVisible();
 });
 test('forgot password submits email and gives an account-neutral confirmation', async ({
   page,
@@ -144,7 +144,7 @@ test('server expiry, renewal and logout use the authenticated session', async ({
     server.calls.some((c) => c.path === '/auth/refresh' && c.csrf === 'test-csrf-token'),
   ).toBeTruthy();
   await page.getByRole('button', { name: 'Oturumu kapat', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Hesabınıza giriş yapın' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Operasyon paneline giriş yapın' })).toBeVisible();
   expect(server.calls.some((c) => c.path === '/auth/logout')).toBeTruthy();
   await signIn(page);
   await page.clock.fastForward(61 * 60 * 1000);
@@ -163,5 +163,5 @@ test('browser session stays signed in after a day and supports permissions and l
   await page.clock.fastForward(25 * 60 * 60 * 1000);
   await expect(page.getByText('Tarayıcı oturumu boyunca')).toBeVisible();
   await page.getByRole('button', { name: 'Profil ekranından oturumu kapat' }).click();
-  await expect(page.getByRole('heading', { name: 'Hesabınıza giriş yapın' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Operasyon paneline giriş yapın' })).toBeVisible();
 });

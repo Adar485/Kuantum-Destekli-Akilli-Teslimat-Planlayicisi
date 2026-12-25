@@ -20,6 +20,8 @@ export const userSchema = z.object({
   orgId: z.string().min(1),
   orgName: z.string().min(1),
   vehicleId: z.string().optional(),
+  // Read-only visitor session ("Giriş yapmadan devam edin"); the server refuses every change.
+  guest: z.boolean().optional(),
 });
 export type AppUser = z.infer<typeof userSchema>;
 export const sessionSchema = z.object({
@@ -50,7 +52,9 @@ const permissions: Record<Role, Permission[]> = {
   driver: ['delivery:write'],
 };
 export function can(user: AppUser | null, permission: Permission) {
-  return !!user && user.status === 'active' && permissions[user.role].includes(permission);
+  return (
+    !!user && !user.guest && user.status === 'active' && permissions[user.role].includes(permission)
+  );
 }
 export function homeFor(user: AppUser) {
   return user.role === 'driver' ? '/surucu' : '/';
@@ -63,6 +67,7 @@ export function safeReturnTo(value: string | null, fallback = '/') {
 export function canVisit(user: AppUser | null, path: string) {
   if (!user || user.status !== 'active') return false;
   if (['/profil', '/yetkisiz'].includes(path)) return true;
+  if (user.guest && path === '/kullanicilar') return false;
   if (user.role === 'admin')
     return [
       '/',

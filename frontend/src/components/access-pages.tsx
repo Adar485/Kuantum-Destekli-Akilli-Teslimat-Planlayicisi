@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
@@ -15,6 +14,7 @@ import {
   Mail,
   ShieldCheck,
   Truck,
+  UserRound,
 } from 'lucide-react';
 import { apiRequest, authRequest } from '@/lib/api';
 import {
@@ -30,10 +30,7 @@ import { initials } from '@/lib/format';
 import { useAuth } from './auth-provider';
 import { Button, ErrorNote, Field, Tag, PageHeading } from './ui';
 const icons = { admin: Building2, driver: Truck };
-const QuantumScene = dynamic(() => import('./quantum-scene'), {
-  ssr: false,
-  loading: () => <div className="quantum-visual quantum-visual-loading" aria-hidden="true" />,
-});
+import { LoginShowcase } from './login-showcase';
 function AuthLayout({
   title,
   description,
@@ -45,26 +42,16 @@ function AuthLayout({
 }) {
   return (
     <div className="auth-page">
-      <aside className="auth-story">
+      <main className="auth-main">
         <Link href="/giris" className="auth-brand" aria-label="QUANTUM giriş">
-          <Atom size={33} />
+          <span className="auth-brand-mark" aria-hidden="true">
+            <Atom size={18} />
+          </span>
           <span>
             QUANTUM<small>DELIVERY PLANNER</small>
           </span>
         </Link>
-        <div className="auth-story-copy">
-          <span className="auth-eyebrow">KUANTUM DESTEKLİ LOJİSTİK</span>
-          <h2>
-            Her teslimatın
-            <br />
-            arkasında iyi bir plan.
-          </h2>
-          <QuantumScene />
-        </div>
-      </aside>
-      <main className="auth-main">
         <div className="auth-login">
-          <span className="auth-form-eyebrow">PLANLAYIN. YÖNETİN. ULAŞTIRIN.</span>
           <h1>{title}</h1>
           <p>{description}</p>
           {children}
@@ -73,6 +60,7 @@ function AuthLayout({
           QUANTUM Smart Delivery Planner<span>Akıllı teslimat yönetimi</span>
         </footer>
       </main>
+      <LoginShowcase />
     </div>
   );
 }
@@ -121,7 +109,20 @@ export function LoginPage() {
     params = useSearchParams(),
     router = useRouter();
   const [error, setError] = useState(''),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [guestBusy, setGuestBusy] = useState(false);
+  async function continueAsGuest() {
+    setError('');
+    setGuestBusy(true);
+    try {
+      const user = await auth.guestLogin();
+      router.replace(homeFor(user));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setGuestBusy(false);
+    }
+  }
   async function login(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
@@ -141,8 +142,8 @@ export function LoginPage() {
   }
   return (
     <AuthLayout
-      title="Hesabınıza giriş yapın"
-      description="E-posta adresiniz ve şifrenizle çalışma alanınıza devam edin."
+      title="Operasyon paneline giriş yapın"
+      description="Siparişleri, filoyu ve klasik ile kuantum rota planlamasını tek ekrandan yönetin."
     >
       {auth.error && <ErrorNote>{auth.error}</ErrorNote>}
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -164,6 +165,21 @@ export function LoginPage() {
           Giriş yap
         </Button>
       </form>
+      <div className="auth-divider" role="presentation">
+        <span>veya</span>
+      </div>
+      <Button
+        variant="secondary"
+        icon={UserRound}
+        className="full-width auth-guest"
+        loading={guestBusy}
+        onClick={() => void continueAsGuest()}
+      >
+        Giriş yapmadan devam edin
+      </Button>
+      <p className="auth-guest-note">
+        Misafir olarak verileri görüntüleyebilirsiniz; değişiklik yapamaz, planlama başlatamazsınız.
+      </p>
       <p className="auth-switch">
         Henüz hesabınız yok mu? <Link href="/kaydol">Kaydol</Link>
       </p>

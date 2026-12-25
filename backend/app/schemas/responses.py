@@ -45,6 +45,7 @@ class FrontUser(Output):
     orgId: str
     orgName: str
     vehicleId: str | None = None
+    guest: bool = False
 
 
 class SessionOut(Output):

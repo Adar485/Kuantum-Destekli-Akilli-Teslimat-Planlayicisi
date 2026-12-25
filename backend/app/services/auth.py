@@ -152,6 +152,51 @@ def login(db, body, settings, response):
     return user, member, session, csrf_token
 
 
+def guest_view(front):
+    """What a guest sees about the account it borrows: no personal details."""
+    return {**front, "name": "Misafir", "email": "", "guest": True}
+
+
+def guest_login(db, settings, response):
+    """Read-only session on the configured guest account; write requests are refused per session."""
+    email = (settings.guest_user_email or "").strip().lower()
+    if not email:
+        raise DomainError(404, "GUEST_LOGIN_DISABLED", "Misafir girişi bu kurulumda kapalı.")
+    user = db.scalar(select(User).where(User.email == email))
+    member = (
+        db.scalar(
+            select(Membership)
+            .where(Membership.user_id == user.id, Membership.status == "active")
+            .order_by(Membership.created_at)
+        )
+        if user
+        else None
+    )
+    if not user or not user.is_active or not member:
+        raise DomainError(503, "GUEST_LOGIN_UNAVAILABLE", "Misafir hesabı kullanılamıyor. Yöneticiye başvurun.")
+    expiry = utcnow() + timedelta(hours=settings.guest_session_hours)
+    session_id = uid()
+    csrf_token = csrf(settings)
+    raw = session_jwt(user.id, session_id, member.role, expiry, settings, guest=True)
+    session = AuthSession(
+        id=session_id,
+        user_id=user.id,
+        org_id=member.org_id,
+        token_hash=digest(raw),
+        csrf_hash=digest(csrf_token),
+        expires_at=expiry,
+    )
+    db.add(session)
+    db.commit()
+    response.set_cookie(
+        "qsdp_session", raw, httponly=True, secure=settings.cookie_secure, samesite="strict", path="/api"
+    )
+    response.set_cookie(
+        "qsdp_csrf", csrf_token, httponly=False, secure=settings.cookie_secure, samesite="strict", path="/"
+    )
+    return user, member, session, csrf_token
+
+
 def consume_token(db, raw, purposes, settings):
     identity = raw.split(".", 1)[0]
     try:

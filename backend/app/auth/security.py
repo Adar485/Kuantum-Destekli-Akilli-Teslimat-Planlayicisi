@@ -43,7 +43,7 @@ def valid_csrf(token: str, settings) -> bool:
         return False
 
 
-def session_jwt(user_id, session_id, role, expires, settings):
+def session_jwt(user_id, session_id, role, expires, settings, guest=False):
     return jwt.encode(
         {
             "sub": user_id,
@@ -51,6 +51,7 @@ def session_jwt(user_id, session_id, role, expires, settings):
             "role": str(role),
             "iat": utcnow(),
             **({"exp": expires} if expires is not None else {}),
+            **({"guest": True} if guest else {}),
             "iss": "quantum-delivery",
             "aud": "quantum-delivery",
         },

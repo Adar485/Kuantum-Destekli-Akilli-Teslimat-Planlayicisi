@@ -134,35 +134,14 @@ textarea:focus-visible,
   background: #c7d2fe;
   color: #312e81;
 }
-.auth-story {
-  background: linear-gradient(160deg, #ffffff40, #ffdbb033 55%, #ffffff1a);
-  border-right: 1px solid rgba(255, 255, 255, 0.4);
-  color: var(--ink);
-  backdrop-filter: blur(20px);
-}
-.auth-story::after {
-  background:
-    radial-gradient(ellipse at 48% 57%, #ffccb840, transparent 65%),
-    radial-gradient(ellipse at 90% 85%, #ffffff4d, transparent 60%);
-}
-.quantum-visual-glow {
-  background:
-    radial-gradient(ellipse at 35% 35%, #ffffff66, transparent 63%),
-    radial-gradient(ellipse at 62% 56%, #ffb1b155, transparent 64%);
-}
-.auth-brand,
-.auth-story h2 {
+.auth-brand {
   color: #302c56;
 }
 .auth-brand svg {
   color: var(--green);
 }
-.auth-brand small,
-.auth-eyebrow {
+.auth-brand small {
   color: #63618b;
-}
-.auth-story-copy > p {
-  color: #66647f;
 }
 .auth-form-eyebrow {
   display: block;

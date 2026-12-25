@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.database.models import User, Membership, Vehicle
 from app.database.base import uid
-from app.auth.dependencies import Principal, get_principal, authorize
+from app.auth.dependencies import Principal, get_principal, authorize, not_guest
 from app.auth.security import password_hash
 from app.domain.enums import Role
 from app.domain.errors import DomainError
@@ -31,6 +31,7 @@ def registration_requests(
     db: Session = Depends(get_db),
 ):
     authorize(p, Role.ADMIN)
+    not_guest(p)
     return paginate(
         db,
         RegistrationRequest,
@@ -84,6 +85,7 @@ def users(
     db: Session = Depends(get_db),
 ):
     authorize(p, Role.ADMIN)
+    not_guest(p)
     if (
         not 1 <= page_size <= 200
         or page < 1
